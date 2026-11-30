@@ -116,10 +116,31 @@ public final class Reserva {
 
     // ------------------------------------------------------------ Transiciones
 
-    /** PENDIENTE_COMPROBANTE → EN_VERIFICACION. El contador de RN-05 se detiene al subir el comprobante. */
-    public Reserva subirComprobante() {
+    /**
+     * PENDIENTE_COMPROBANTE → EN_VERIFICACION. El contador de RN-05 se detiene al subir el
+     * comprobante, siempre que llegue antes de {@code venceComprobanteEn}.
+     *
+     * @throws ReservaInvalidaException {@code PLAZO_VENCIDO} si ya pasó el tiempo para subirlo;
+     *                                  {@code TRANSICION_INVALIDA} si no está pendiente de comprobante
+     * @see "RN-05 · minutos para subir el comprobante"
+     */
+    public Reserva subirComprobante(Instant ahora) {
         exigir(EstadoReserva.PENDIENTE_COMPROBANTE, "subir el comprobante de");
+        if (plazoComprobanteVencido(ahora)) {
+            throw new ReservaInvalidaException("PLAZO_VENCIDO",
+                    "El tiempo para subir el comprobante terminó y el horario se liberó. Elige otro horario.",
+                    ExcepcionNegocio.Tipo.CONFLICTO);
+        }
         return con(EstadoReserva.EN_VERIFICACION, null);
+    }
+
+    /**
+     * Si la reserva sigue esperando el comprobante pero ya pasó su plazo (RN-05). Mientras la tarea
+     * de RF-13 no la expire, los casos de uso la expiran al consultarla.
+     */
+    public boolean plazoComprobanteVencido(Instant ahora) {
+        return estado == EstadoReserva.PENDIENTE_COMPROBANTE && venceComprobanteEn != null
+                && !ahora.isBefore(venceComprobanteEn);
     }
 
     /** EN_VERIFICACION → PAGADA: el administrador aprueba el comprobante (RF-09). */

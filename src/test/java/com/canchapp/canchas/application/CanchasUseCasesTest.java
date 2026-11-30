@@ -1,12 +1,12 @@
 package com.canchapp.canchas.application;
 
 import com.canchapp.canchas.application.CrearCanchaUseCase.DatosCancha;
-import com.canchapp.canchas.domain.AlmacenamientoImagenes;
+import com.canchapp.shared.domain.imagenes.AlmacenamientoImagenes;
 import com.canchapp.canchas.domain.Cancha;
 import com.canchapp.canchas.domain.CanchaNoEncontradaException;
 import com.canchapp.canchas.domain.CanchaRepository;
-import com.canchapp.canchas.domain.ConvertidorWebp;
-import com.canchapp.canchas.domain.ImagenInvalidaException;
+import com.canchapp.shared.domain.imagenes.ConvertidorWebp;
+import com.canchapp.shared.domain.imagenes.ImagenInvalidaException;
 import com.canchapp.canchas.domain.NombreCanchaRepetidoException;
 import com.canchapp.canchas.domain.ReservasActivasDeCancha;
 import com.canchapp.canchas.domain.ReservasActivasException;

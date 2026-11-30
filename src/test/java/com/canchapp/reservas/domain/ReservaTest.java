@@ -97,13 +97,13 @@ class ReservaTest {
         @Test
         @DisplayName("1 · PENDIENTE_COMPROBANTE → EN_VERIFICACION al subir el comprobante")
         void subirComprobante() {
-            assertThat(nueva(MetodoPago.TRANSFERENCIA).subirComprobante().getEstado()).isEqualTo(EstadoReserva.EN_VERIFICACION);
+            assertThat(nueva(MetodoPago.TRANSFERENCIA).subirComprobante(AHORA).getEstado()).isEqualTo(EstadoReserva.EN_VERIFICACION);
         }
 
         @Test
         @DisplayName("2 · EN_VERIFICACION → PAGADA al aprobar el comprobante")
         void aprobar() {
-            Reserva r = nueva(MetodoPago.TRANSFERENCIA).subirComprobante().aprobarComprobante();
+            Reserva r = nueva(MetodoPago.TRANSFERENCIA).subirComprobante(AHORA).aprobarComprobante();
 
             assertThat(r.getEstado()).isEqualTo(EstadoReserva.PAGADA);
         }
@@ -138,7 +138,7 @@ class ReservaTest {
         @Test
         @DisplayName("5 · EN_VERIFICACION → RECHAZADA con motivo; sin motivo no se puede (RN-06)")
         void rechazar() {
-            Reserva enVerificacion = nueva(MetodoPago.TRANSFERENCIA).subirComprobante();
+            Reserva enVerificacion = nueva(MetodoPago.TRANSFERENCIA).subirComprobante(AHORA);
 
             assertThatThrownBy(() -> enVerificacion.rechazarComprobante(" "))
                     .hasMessage("Escribe el motivo del rechazo.");
@@ -193,7 +193,7 @@ class ReservaTest {
         @Test
         @DisplayName("dada una reserva EN_VERIFICACION, cuando se cancela, entonces no se puede: el cliente debe esperar (RN-11)")
         void enVerificacionNoSeCancela() {
-            Reserva enVerificacion = nueva(MetodoPago.TRANSFERENCIA).subirComprobante();
+            Reserva enVerificacion = nueva(MetodoPago.TRANSFERENCIA).subirComprobante(AHORA);
 
             assertThatThrownBy(() -> enVerificacion.cancelar(AHORA, HORAS_CANCELACION))
                     .isInstanceOf(ReservaEnVerificacionException.class)
@@ -201,9 +201,29 @@ class ReservaTest {
         }
 
         @Test
+        @DisplayName("dada una transferencia, cuando el comprobante llega justo al vencer el plazo, entonces se rechaza (RN-05)")
+        void comprobanteFueraDePlazo() {
+            Reserva r = nueva(MetodoPago.TRANSFERENCIA);
+
+            assertThat(r.plazoComprobanteVencido(r.getVenceComprobanteEn().minusSeconds(1))).isFalse();
+            assertThat(r.plazoComprobanteVencido(r.getVenceComprobanteEn())).isTrue();
+            assertThatThrownBy(() -> r.subirComprobante(r.getVenceComprobanteEn()))
+                    .isInstanceOf(ReservaInvalidaException.class)
+                    .hasFieldOrPropertyWithValue("codigo", "PLAZO_VENCIDO");
+        }
+
+        @Test
+        @DisplayName("dada una reserva ya en verificación, cuando vence el plazo, entonces no cuenta como vencida (RN-05)")
+        void enVerificacionNoVence() {
+            Reserva r = nueva(MetodoPago.TRANSFERENCIA).subirComprobante(AHORA);
+
+            assertThat(r.plazoComprobanteVencido(AHORA.plus(Duration.ofHours(1)))).isFalse();
+        }
+
+        @Test
         @DisplayName("dada una reserva en efectivo, cuando se sube un comprobante, entonces no se puede")
         void efectivoSinComprobante() {
-            assertThatThrownBy(() -> nueva(MetodoPago.EFECTIVO).subirComprobante())
+            assertThatThrownBy(() -> nueva(MetodoPago.EFECTIVO).subirComprobante(AHORA))
                     .isInstanceOf(ReservaInvalidaException.class)
                     .hasFieldOrPropertyWithValue("codigo", "TRANSICION_INVALIDA");
         }

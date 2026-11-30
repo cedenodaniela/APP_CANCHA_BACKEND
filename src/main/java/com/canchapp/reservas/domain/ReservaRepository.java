@@ -1,6 +1,7 @@
 package com.canchapp.reservas.domain;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
@@ -21,6 +22,9 @@ public interface ReservaRepository {
     Reserva guardar(Reserva reserva);
 
     Optional<Reserva> buscar(Long id);
+
+    /** Reservas del cliente que esperan su comprobante (RF-08), de la que vence antes a la que vence después. */
+    List<Reserva> buscarPendientesDeComprobante(Long clienteId);
 
     /** Minuto de inicio de cada bloque ocupado por una reserva activa de esa cancha y fecha. */
     Set<Integer> minutosOcupados(Long canchaId, LocalDate fecha);
