@@ -22,6 +22,9 @@ import com.canchapp.horarios.application.ListarTarifasUseCase;
 import com.canchapp.horarios.web.BloqueoController;
 import com.canchapp.horarios.web.HorarioController;
 import com.canchapp.horarios.web.TarifaController;
+import com.canchapp.pagos.application.ListarComprobantesPendientesUseCase;
+import com.canchapp.pagos.application.VerificarComprobanteUseCase;
+import com.canchapp.pagos.web.VerificacionController;
 import com.canchapp.shared.infrastructure.seguridad.ConfiguracionSeguridad;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -54,7 +57,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * no pasa desapercibido.
  */
 @WebMvcTest(controllers = {ConfiguracionController.class, CanchaController.class, HorarioController.class,
-        TarifaController.class, BloqueoController.class})
+        TarifaController.class, BloqueoController.class, VerificacionController.class})
 @Import(ConfiguracionSeguridad.class)
 @TestPropertySource(properties = "canchapp.seguridad.jwt-secreto=clave-de-prueba-de-al-menos-32-caracteres!!")
 @DisplayName("Permisos de los endpoints del administrador (RNF-02)")
@@ -80,6 +83,8 @@ class PermisosAdministradorTest {
     @MockBean private ListarBloqueosUseCase listarBloqueos;
     @MockBean private CrearBloqueoUseCase crearBloqueo;
     @MockBean private EliminarBloqueoUseCase eliminarBloqueo;
+    @MockBean private ListarComprobantesPendientesUseCase listarComprobantesPendientes;
+    @MockBean private VerificarComprobanteUseCase verificarComprobante;
 
     /** Cada endpoint que solo puede usar el administrador. */
     static Stream<String> endpointsDeAdministrador() {
@@ -95,7 +100,10 @@ class PermisosAdministradorTest {
                 "DELETE /api/v1/tarifas/1",
                 "GET /api/v1/bloqueos",
                 "POST /api/v1/bloqueos",
-                "DELETE /api/v1/bloqueos/1");
+                "DELETE /api/v1/bloqueos/1",
+                "GET /api/v1/comprobantes/pendientes",
+                "POST /api/v1/reservas/1/aprobar",
+                "POST /api/v1/reservas/1/rechazar");
     }
 
     private static MockHttpServletRequestBuilder solicitud(String endpoint) {

@@ -150,6 +150,28 @@ class ReservaTest {
         }
 
         @Test
+        @DisplayName("dado un motivo de más de 300 caracteres, cuando se rechaza, entonces se pide uno más corto (RN-06)")
+        void motivoMuyLargo() {
+            Reserva enVerificacion = nueva(MetodoPago.TRANSFERENCIA).subirComprobante(AHORA);
+
+            assertThatThrownBy(() -> enVerificacion.rechazarComprobante("x".repeat(Reserva.MOTIVO_MAXIMO + 1)))
+                    .isInstanceOf(ReservaInvalidaException.class)
+                    .hasMessage("El motivo del rechazo puede tener hasta 300 caracteres.");
+            assertThat(enVerificacion.rechazarComprobante("x".repeat(Reserva.MOTIVO_MAXIMO)).getEstado())
+                    .isEqualTo(EstadoReserva.RECHAZADA);
+        }
+
+        @Test
+        @DisplayName("dada una reserva guardada, cuando cambia de estado, entonces conserva su versión para el bloqueo optimista")
+        void conservaLaVersion() {
+            Reserva guardada = Reserva.reconstituir(9L, 7L, 1L, MANANA, 18 * 60, 19 * 60, MetodoPago.TRANSFERENCIA,
+                    new BigDecimal("25.00"), EstadoReserva.EN_VERIFICACION, AHORA, AHORA, null, 4L);
+
+            assertThat(guardada.aprobarComprobante().getVersion()).isEqualTo(4L);
+            assertThat(nueva(MetodoPago.TRANSFERENCIA).getVersion()).isZero();
+        }
+
+        @Test
         @DisplayName("6 · CONFIRMADA → PAGADA al registrar el pago en efectivo")
         void pagoEfectivo() {
             assertThat(nueva(MetodoPago.EFECTIVO).registrarPagoEfectivo().getEstado()).isEqualTo(EstadoReserva.PAGADA);

@@ -9,7 +9,9 @@ import com.canchapp.reservas.infrastructure.entity.BloqueReservadoJpa;
 import com.canchapp.reservas.infrastructure.entity.ReservaEntity;
 import com.canchapp.reservas.infrastructure.entity.ReservaJpa;
 import com.canchapp.shared.infrastructure.ConfiguracionTiempo;
+import com.canchapp.reservas.domain.ReservaModificadaException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,6 +30,10 @@ import java.util.Set;
  * La reserva y sus bloques se guardan en la misma transacción. Si el índice único parcial de V6
  * rechaza un bloque porque otra reserva activa ya lo tiene, se deshace todo y se lanza
  * {@link HorarioOcupadoException} (RN-04).
+ * <p>
+ * Al actualizar, la columna {@code version} rechaza un cambio hecho sobre una versión vieja de la
+ * reserva (por ejemplo, dos administradores revisando el mismo comprobante) con
+ * {@link ReservaModificadaException}.
  */
 @Repository
 public class ReservaJpaAdapter implements ReservaRepository {
@@ -61,6 +67,8 @@ public class ReservaJpaAdapter implements ReservaRepository {
         } catch (DataIntegrityViolationException e) {
             // El índice ux_bloque_reservado_activo rechazó un bloque: otra reserva activa lo tiene.
             throw new HorarioOcupadoException();
+        } catch (OptimisticLockingFailureException e) {
+            throw new ReservaModificadaException();
         }
     }
 
@@ -73,6 +81,11 @@ public class ReservaJpaAdapter implements ReservaRepository {
     public List<Reserva> buscarPendientesDeComprobante(Long clienteId) {
         return reservas.findByClienteIdAndEstadoOrderByVenceComprobanteAsc(clienteId, EstadoReserva.PENDIENTE_COMPROBANTE)
                 .stream().map(ReservaJpaAdapter::aDominio).toList();
+    }
+
+    @Override
+    public List<Reserva> buscarEnVerificacion() {
+        return reservas.findByEstado(EstadoReserva.EN_VERIFICACION).stream().map(ReservaJpaAdapter::aDominio).toList();
     }
 
     @Override
@@ -97,7 +110,7 @@ public class ReservaJpaAdapter implements ReservaRepository {
     static Reserva aDominio(ReservaEntity e) {
         return Reserva.reconstituir(e.getId(), e.getClienteId(), e.getCanchaId(), e.getFecha(), e.getInicioMinutos(),
                 e.getFinMinutos(), e.getMetodoPago(), e.getTotal(), e.getEstado(), aInstante(e.getFechaCreacion()),
-                aInstante(e.getVenceComprobante()), e.getMotivoRechazo());
+                aInstante(e.getVenceComprobante()), e.getMotivoRechazo(), e.getVersion() == null ? 0L : e.getVersion());
     }
 
     static ReservaEntity aEntidad(Reserva r) {
@@ -114,6 +127,8 @@ public class ReservaJpaAdapter implements ReservaRepository {
         e.setFechaCreacion(aFecha(r.getCreadaEn()));
         e.setVenceComprobante(aFecha(r.getVenceComprobanteEn()));
         e.setMotivoRechazo(r.getMotivoRechazo());
+        // Una reserva nueva no lleva versión: la pone Hibernate al insertarla.
+        e.setVersion(r.getId() == null ? null : r.getVersion());
         return e;
     }
 

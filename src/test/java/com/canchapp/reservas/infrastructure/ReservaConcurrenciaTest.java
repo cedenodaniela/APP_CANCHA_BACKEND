@@ -1,9 +1,12 @@
 package com.canchapp.reservas.infrastructure;
 
 import com.canchapp.canchas.domain.ReservasActivasDeCancha;
+import com.canchapp.pagos.application.VerificarComprobanteUseCase;
 import com.canchapp.reservas.application.ReservarCanchaUseCase;
 import com.canchapp.reservas.domain.HorarioOcupadoException;
+import com.canchapp.reservas.domain.EstadoReserva;
 import com.canchapp.reservas.domain.Reserva;
+import com.canchapp.reservas.domain.ReservaModificadaException;
 import com.canchapp.reservas.domain.ReservaRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -17,6 +20,7 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -46,7 +50,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
         "canchapp.admin-inicial.email=",
         "canchapp.admin-inicial.contrasena="
 })
-@DisplayName("Reservas · concurrencia contra PostgreSQL (RN-04, RNF-01)")
+@DisplayName("Reservas · concurrencia contra PostgreSQL (RN-04, RN-06, RNF-01)")
 class ReservaConcurrenciaTest {
 
     @Container
@@ -64,6 +68,8 @@ class ReservaConcurrenciaTest {
     @Autowired
     private ReservasActivasDeCancha activasDeCancha;
     @Autowired
+    private VerificarComprobanteUseCase verificar;
+    @Autowired
     private JdbcTemplate jdbc;
 
     private final List<Long> clientes = new ArrayList<>();
@@ -71,6 +77,7 @@ class ReservaConcurrenciaTest {
 
     @BeforeEach
     void preparar() {
+        jdbc.update("DELETE FROM aviso");
         jdbc.update("DELETE FROM reserva");
         jdbc.update("DELETE FROM usuario WHERE email LIKE 'concurrencia%'");
         clientes.clear();
@@ -129,5 +136,37 @@ class ReservaConcurrenciaTest {
 
         assertThat(segunda.getId()).isNotNull();
         assertThat(reservas.minutosOcupados(CANCHA, manana)).containsExactlyInAnyOrder(21 * 60 + 30, 22 * 60);
+    }
+
+    @Test
+    @DisplayName("dado un comprobante rechazado, cuando otro cliente pide ese horario, entonces puede reservarlo y el primero tiene su aviso (RN-06)")
+    void rechazoLiberaElHorario() {
+        Reserva primera = reservar.reservar(clientes.get(0), CANCHA, manana, List.of("19:00", "19:30")).reserva();
+        Reserva enVerificacion = reservas.guardar(primera.subirComprobante(Instant.now()));
+
+        verificar.rechazar(enVerificacion.getId(), "El monto no coincide");
+        Reserva segunda = reservar.reservar(clientes.get(1), CANCHA, manana, List.of("19:00", "19:30")).reserva();
+
+        assertThat(segunda.getId()).isNotNull();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM aviso WHERE usuario_id = ? AND tipo = 'COMPROBANTE_RECHAZADO'",
+                Integer.class, clientes.get(0))).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("dados dos administradores con la misma reserva abierta, cuando los dos la revisan, entonces solo vale el primero")
+    void dosAdministradores() {
+        Reserva creada = reservar.reservar(clientes.get(0), CANCHA, manana, List.of("22:00", "22:30")).reserva();
+        Reserva enVerificacion = reservas.guardar(creada.subirComprobante(Instant.now()));
+        // Los dos leyeron la misma versión de la reserva.
+        Reserva vistaDelPrimero = reservas.buscar(enVerificacion.getId()).orElseThrow();
+        Reserva vistaDelSegundo = reservas.buscar(enVerificacion.getId()).orElseThrow();
+
+        reservas.guardar(vistaDelPrimero.aprobarComprobante());
+
+        assertThatThrownBy(() -> reservas.guardar(vistaDelSegundo.rechazarComprobante("No llegó la transferencia")))
+                .isInstanceOf(ReservaModificadaException.class);
+        Reserva guardada = reservas.buscar(enVerificacion.getId()).orElseThrow();
+        assertThat(guardada.getEstado()).isEqualTo(EstadoReserva.PAGADA);
+        assertThat(reservas.minutosOcupados(CANCHA, manana)).contains(22 * 60, 22 * 60 + 30);
     }
 }
