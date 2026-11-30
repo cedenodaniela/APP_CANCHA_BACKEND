@@ -10,10 +10,10 @@ import com.canchapp.horarios.domain.BloqueoRepository;
 import com.canchapp.horarios.domain.HoraDelDia;
 import com.canchapp.horarios.domain.HorarioDia;
 import com.canchapp.horarios.domain.HorarioRepository;
-import com.canchapp.horarios.domain.ReservasActivasEnHorario;
 import com.canchapp.horarios.domain.Tarifa;
 import com.canchapp.horarios.domain.TarifaRepository;
 import com.canchapp.reservas.domain.ReservaInvalidaException;
+import com.canchapp.reservas.domain.ReservaRepository;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -25,6 +25,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Consulta de disponibilidad (RF-06).
@@ -65,13 +66,13 @@ public class ConsultarDisponibilidadUseCase {
     private final HorarioRepository horarios;
     private final TarifaRepository tarifas;
     private final BloqueoRepository bloqueos;
-    private final ReservasActivasEnHorario reservas;
+    private final ReservaRepository reservas;
     private final CanchaRepository canchas;
     private final ConfiguracionRepository configuracion;
     private final Clock reloj;
 
     public ConsultarDisponibilidadUseCase(HorarioRepository horarios, TarifaRepository tarifas,
-                                          BloqueoRepository bloqueos, ReservasActivasEnHorario reservas,
+                                          BloqueoRepository bloqueos, ReservaRepository reservas,
                                           CanchaRepository canchas, ConfiguracionRepository configuracion,
                                           Clock reloj) {
         this.horarios = horarios;
@@ -136,6 +137,8 @@ public class ConsultarDisponibilidadUseCase {
         if (!dia.abierto()) {
             return List.of();
         }
+        // Una sola consulta por cancha para las reservas activas, no una por bloque (RNF-04).
+        Set<Integer> reservados = reservas.minutosOcupados(canchaId, fecha);
         List<Bloqueo> deLaCancha = bloqueosDelDia.stream()
                 .filter(bloqueo -> bloqueo.esDeTodoElComplejo() || Objects.equals(bloqueo.canchaId(), canchaId))
                 .toList();
@@ -151,7 +154,7 @@ public class ConsultarDisponibilidadUseCase {
             }
             HoraDelDia desde = new HoraDelDia(inicio);
             HoraDelDia hasta = new HoraDelDia(fin);
-            boolean ocupado = bloqueado(deLaCancha, inicio, fin) || reservas.contar(canchaId, fecha, desde, hasta) > 0;
+            boolean ocupado = reservados.contains(inicio) || bloqueado(deLaCancha, inicio, fin);
             bloques.add(new BloqueDisponible(desde.texto(), hasta.texto(), ocupado, precio.get()));
         }
         return bloques;

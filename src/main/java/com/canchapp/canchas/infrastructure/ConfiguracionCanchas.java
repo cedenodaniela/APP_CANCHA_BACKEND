@@ -11,7 +11,6 @@ import com.canchapp.canchas.domain.AlmacenamientoImagenes;
 import com.canchapp.canchas.domain.CanchaRepository;
 import com.canchapp.canchas.domain.ConvertidorWebp;
 import com.canchapp.canchas.domain.ReservasActivasDeCancha;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -60,15 +59,5 @@ public class ConfiguracionCanchas {
     public ObtenerFotoCanchaUseCase obtenerFotoCanchaUseCase(CanchaRepository canchas,
                                                              AlmacenamientoImagenes almacenamiento) {
         return new ObtenerFotoCanchaUseCase(canchas, almacenamiento);
-    }
-
-    /**
-     * Mientras no exista el módulo {@code reservas} (RF-07), ninguna cancha tiene reservas activas.
-     * Cuando ese módulo declare su propio {@link ReservasActivasDeCancha}, este deja de usarse.
-     */
-    @Bean
-    @ConditionalOnMissingBean(ReservasActivasDeCancha.class)
-    public ReservasActivasDeCancha sinReservasTodavia() {
-        return canchaId -> 0;
     }
 }

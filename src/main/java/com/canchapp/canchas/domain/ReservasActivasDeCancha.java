@@ -3,8 +3,7 @@ package com.canchapp.canchas.domain;
 /**
  * Puerto para saber cuántas reservas activas tiene una cancha, antes de desactivarla (RF-04).
  * <p>
- * Lo implementa el módulo {@code reservas}. Hasta que exista (RF-07, iteración 2) se usa una
- * implementación que responde 0.
+ * Lo implementa el módulo {@code reservas} (RF-07) con sus reservas activas.
  */
 public interface ReservasActivasDeCancha {
 

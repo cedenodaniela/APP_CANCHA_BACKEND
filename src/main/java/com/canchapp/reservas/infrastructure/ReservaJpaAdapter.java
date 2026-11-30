@@ -1,0 +1,121 @@
+package com.canchapp.reservas.infrastructure;
+
+import com.canchapp.reservas.domain.EstadoReserva;
+import com.canchapp.reservas.domain.HorarioOcupadoException;
+import com.canchapp.reservas.domain.Reserva;
+import com.canchapp.reservas.domain.ReservaRepository;
+import com.canchapp.reservas.infrastructure.entity.BloqueReservadoEntity;
+import com.canchapp.reservas.infrastructure.entity.BloqueReservadoJpa;
+import com.canchapp.reservas.infrastructure.entity.ReservaEntity;
+import com.canchapp.reservas.infrastructure.entity.ReservaJpa;
+import com.canchapp.shared.infrastructure.ConfiguracionTiempo;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+
+/**
+ * Implementación JPA de {@link ReservaRepository} (RF-07).
+ * <p>
+ * La reserva y sus bloques se guardan en la misma transacción. Si el índice único parcial de V6
+ * rechaza un bloque porque otra reserva activa ya lo tiene, se deshace todo y se lanza
+ * {@link HorarioOcupadoException} (RN-04).
+ */
+@Repository
+public class ReservaJpaAdapter implements ReservaRepository {
+
+    private final ReservaJpa reservas;
+    private final BloqueReservadoJpa bloques;
+
+    public ReservaJpaAdapter(ReservaJpa reservas, BloqueReservadoJpa bloques) {
+        this.reservas = reservas;
+        this.bloques = bloques;
+    }
+
+    @Override
+    @Transactional
+    public Reserva guardar(Reserva reserva) {
+        try {
+            ReservaEntity guardada = reservas.saveAndFlush(aEntidad(reserva));
+            if (reserva.getId() == null) {
+                List<BloqueReservadoEntity> nuevos = new ArrayList<>();
+                for (int minuto = reserva.getMinutoInicio(); minuto < reserva.getMinutoFin();
+                     minuto += Reserva.MINUTOS_BLOQUE) {
+                    nuevos.add(new BloqueReservadoEntity(guardada.getId(), reserva.getCanchaId(), reserva.getFecha(),
+                            minuto, reserva.bloqueaHorario()));
+                }
+                bloques.saveAllAndFlush(nuevos);
+            } else {
+                bloques.actualizarActivo(guardada.getId(), reserva.bloqueaHorario());
+                bloques.flush();
+            }
+            return aDominio(guardada);
+        } catch (DataIntegrityViolationException e) {
+            // El índice ux_bloque_reservado_activo rechazó un bloque: otra reserva activa lo tiene.
+            throw new HorarioOcupadoException();
+        }
+    }
+
+    @Override
+    public Optional<Reserva> buscar(Long id) {
+        return reservas.findById(id).map(ReservaJpaAdapter::aDominio);
+    }
+
+    @Override
+    public Set<Integer> minutosOcupados(Long canchaId, LocalDate fecha) {
+        return new HashSet<>(bloques.minutosActivos(canchaId, fecha));
+    }
+
+    @Override
+    public int contarActivasEnHorario(Long canchaId, LocalDate fecha, int minutoInicio, int minutoFin) {
+        long total = canchaId == null
+                ? bloques.contarReservasEnRangoDelComplejo(fecha, minutoInicio, minutoFin)
+                : bloques.contarReservasEnRango(canchaId, fecha, minutoInicio, minutoFin);
+        return Math.toIntExact(total);
+    }
+
+    @Override
+    public int contarActivasDeCancha(Long canchaId, LocalDate desde) {
+        return Math.toIntExact(reservas.countByCanchaIdAndEstadoInAndFechaGreaterThanEqual(canchaId,
+                EstadoReserva.activos(), desde));
+    }
+
+    static Reserva aDominio(ReservaEntity e) {
+        return Reserva.reconstituir(e.getId(), e.getClienteId(), e.getCanchaId(), e.getFecha(), e.getInicioMinutos(),
+                e.getFinMinutos(), e.getMetodoPago(), e.getTotal(), e.getEstado(), aInstante(e.getFechaCreacion()),
+                aInstante(e.getVenceComprobante()), e.getMotivoRechazo());
+    }
+
+    static ReservaEntity aEntidad(Reserva r) {
+        ReservaEntity e = new ReservaEntity();
+        e.setId(r.getId());
+        e.setClienteId(r.getClienteId());
+        e.setCanchaId(r.getCanchaId());
+        e.setFecha(r.getFecha());
+        e.setInicioMinutos(r.getMinutoInicio());
+        e.setFinMinutos(r.getMinutoFin());
+        e.setMetodoPago(r.getMetodoPago());
+        e.setTotal(r.getTotal());
+        e.setEstado(r.getEstado());
+        e.setFechaCreacion(aFecha(r.getCreadaEn()));
+        e.setVenceComprobante(aFecha(r.getVenceComprobanteEn()));
+        e.setMotivoRechazo(r.getMotivoRechazo());
+        return e;
+    }
+
+    private static Instant aInstante(LocalDateTime fecha) {
+        return fecha == null ? null : fecha.atZone(ConfiguracionTiempo.ZONA_COMPLEJO).toInstant();
+    }
+
+    private static LocalDateTime aFecha(Instant instante) {
+        return instante == null ? null : LocalDateTime.ofInstant(instante, ConfiguracionTiempo.ZONA_COMPLEJO);
+    }
+}
