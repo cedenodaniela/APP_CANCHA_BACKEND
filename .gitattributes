@@ -1,3 +1,5 @@
 # El Maven Wrapper de Linux y macOS necesita fin de línea LF; el de Windows, CRLF.
 mvnw text eol=lf
 *.cmd text eol=crlf
+# El contrato de la API se genera con LF; así su diff no cambia según la máquina.
+contrato/openapi.json text eol=lf

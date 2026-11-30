@@ -5,6 +5,7 @@ import com.canchapp.notificaciones.domain.Aviso;
 import com.canchapp.notificaciones.domain.Notificador;
 import com.canchapp.notificaciones.domain.TipoAviso;
 import com.canchapp.pagos.application.VerificarComprobanteUseCase;
+import com.canchapp.reservas.application.ConsultarReservasUseCase;
 import com.canchapp.reservas.application.ExpirarReservasUseCase;
 import com.canchapp.reservas.domain.MetodoPago;
 import com.canchapp.reservas.application.ReservarCanchaUseCase;
@@ -80,6 +81,8 @@ class ReservaConcurrenciaTest {
     private VerificarComprobanteUseCase verificar;
     @Autowired
     private ExpirarReservasUseCase expirar;
+    @Autowired
+    private ConsultarReservasUseCase consultarReservas;
     @Autowired
     private Notificador notificador;
     @Autowired
@@ -215,5 +218,32 @@ class ReservaConcurrenciaTest {
         assertThatThrownBy(() -> jdbc.update("INSERT INTO aviso (usuario_id, reserva_id, tipo, titulo, mensaje, fecha_creacion)"
                 + " VALUES (?, ?, 'POR_EXPIRAR', 't', 'm', NOW())", clientes.get(0), r.getId()))
                 .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+    }
+
+    @Test
+    @DisplayName("dadas reservas vigentes y cerradas de dos clientes, cuando uno pide las suyas, entonces solo ve las propias, separadas y con el historial por páginas (RF-14)")
+    void misReservas() {
+        Long ana = clientes.get(0);
+        Long luis = clientes.get(1);
+        Reserva tarde = reservar.reservar(ana, CANCHA, manana, List.of("21:00", "21:30")).reserva();
+        Reserva temprano = reservar.reservar(ana, CANCHA, manana, List.of("10:00", "10:30")).reserva();
+        reservar.reservar(luis, CANCHA, manana, List.of("15:00", "15:30"));
+        // 21 reservas cerradas de Ana: una página completa de 20 y una más.
+        for (int i = 0; i < 21; i++) {
+            Reserva vieja = Reserva.nueva(ana, CANCHA, manana, 12 * 60, 13 * 60, MetodoPago.TRANSFERENCIA,
+                    new BigDecimal("20.00"), Instant.now().minus(Duration.ofHours(1)), 15);
+            reservas.guardar(vieja.expirar(Instant.now()));
+        }
+
+        assertThat(consultarReservas.proximas(ana)).extracting(d -> d.reserva().getId())
+                .containsExactly(temprano.getId(), tarde.getId());
+        ConsultarReservasUseCase.PaginaDetalles primera = consultarReservas.historial(ana, 0);
+        ConsultarReservasUseCase.PaginaDetalles segunda = consultarReservas.historial(ana, 1);
+        assertThat(primera.reservas()).hasSize(20);
+        assertThat(primera.hayMas()).isTrue();
+        assertThat(segunda.reservas()).hasSize(1);
+        assertThat(segunda.hayMas()).isFalse();
+        assertThat(consultarReservas.proximas(luis)).hasSize(1);
+        assertThat(consultarReservas.historial(luis, 0).reservas()).isEmpty();
     }
 }

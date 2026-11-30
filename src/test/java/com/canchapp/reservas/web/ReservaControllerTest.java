@@ -189,4 +189,37 @@ class ReservaControllerTest {
         mvc.perform(post("/api/v1/reservas").contentType(MediaType.APPLICATION_JSON).content(CUERPO))
                 .andExpect(status().isUnauthorized());
     }
+
+    @Test
+    @DisplayName("dado un cliente, cuando pide sus próximas reservas, entonces las recibe con su estado (RF-14)")
+    void misProximas() throws Exception {
+        when(consultar.proximas(7L)).thenReturn(List.of(new ReservaDetalle(pendiente(), "Cancha 1", COMPLEJO)));
+
+        mvc.perform(get("/api/v1/reservas/mias").param("vista", "proximas").with(cliente()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.reservas[0].id").value(99))
+                .andExpect(jsonPath("$.reservas[0].estado").value("PENDIENTE_COMPROBANTE"))
+                .andExpect(jsonPath("$.hayMas").value(false));
+    }
+
+    @Test
+    @DisplayName("dado un cliente, cuando pide una página de su historial, entonces recibe la página y si hay más (RF-14)")
+    void miHistorial() throws Exception {
+        when(consultar.historial(7L, 2)).thenReturn(new ConsultarReservasUseCase.PaginaDetalles(
+                List.of(new ReservaDetalle(pendiente(), "Cancha 1", COMPLEJO)), 2, true));
+
+        mvc.perform(get("/api/v1/reservas/mias").param("vista", "historial").param("pagina", "2").with(cliente()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.pagina").value(2))
+                .andExpect(jsonPath("$.hayMas").value(true));
+    }
+
+    @Test
+    @DisplayName("dada una vista que no existe, cuando se piden mis reservas, entonces recibe 400; un administrador recibe 403")
+    void vistaInvalidaYPermisos() throws Exception {
+        mvc.perform(get("/api/v1/reservas/mias").param("vista", "todas").with(cliente()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.codigo").value("RESERVA_INVALIDA"));
+        mvc.perform(get("/api/v1/reservas/mias").with(administrador())).andExpect(status().isForbidden());
+    }
 }

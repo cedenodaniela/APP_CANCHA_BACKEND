@@ -1,6 +1,8 @@
 package com.canchapp.reservas.infrastructure.entity;
 
 import com.canchapp.reservas.domain.EstadoReserva;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Slice;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.time.LocalDate;
@@ -15,6 +17,11 @@ public interface ReservaJpa extends JpaRepository<ReservaEntity, Long> {
                                                             LocalDate desde);
 
     List<ReservaEntity> findByEstado(EstadoReserva estado);
+
+    List<ReservaEntity> findByClienteIdAndEstadoInOrderByFechaAscInicioMinutosAsc(Long clienteId,
+                                                                                  Collection<EstadoReserva> estados);
+
+    Slice<ReservaEntity> findByClienteIdAndEstadoIn(Long clienteId, Collection<EstadoReserva> estados, Pageable pagina);
 
     List<ReservaEntity> findByEstadoAndVenceComprobanteLessThanEqual(EstadoReserva estado, LocalDateTime limite);
 
