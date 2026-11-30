@@ -1,7 +1,12 @@
 package com.canchapp.reservas.infrastructure;
 
 import com.canchapp.canchas.domain.ReservasActivasDeCancha;
+import com.canchapp.notificaciones.domain.Aviso;
+import com.canchapp.notificaciones.domain.Notificador;
+import com.canchapp.notificaciones.domain.TipoAviso;
 import com.canchapp.pagos.application.VerificarComprobanteUseCase;
+import com.canchapp.reservas.application.ExpirarReservasUseCase;
+import com.canchapp.reservas.domain.MetodoPago;
 import com.canchapp.reservas.application.ReservarCanchaUseCase;
 import com.canchapp.reservas.domain.HorarioOcupadoException;
 import com.canchapp.reservas.domain.EstadoReserva;
@@ -20,6 +25,8 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -48,9 +55,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
         "spring.datasource.username=canchapp",
         "spring.datasource.password=canchapp",
         "canchapp.admin-inicial.email=",
-        "canchapp.admin-inicial.contrasena="
+        "canchapp.admin-inicial.contrasena=",
+        // Los procesos de cada minuto (RF-13) se llaman a mano en las pruebas.
+        "canchapp.tareas.activas=false"
 })
-@DisplayName("Reservas · concurrencia contra PostgreSQL (RN-04, RN-06, RNF-01)")
+@DisplayName("Reservas · contra PostgreSQL (RN-04, RN-06, RNF-01, RF-13)")
 class ReservaConcurrenciaTest {
 
     @Container
@@ -69,6 +78,10 @@ class ReservaConcurrenciaTest {
     private ReservasActivasDeCancha activasDeCancha;
     @Autowired
     private VerificarComprobanteUseCase verificar;
+    @Autowired
+    private ExpirarReservasUseCase expirar;
+    @Autowired
+    private Notificador notificador;
     @Autowired
     private JdbcTemplate jdbc;
 
@@ -168,5 +181,39 @@ class ReservaConcurrenciaTest {
         Reserva guardada = reservas.buscar(enVerificacion.getId()).orElseThrow();
         assertThat(guardada.getEstado()).isEqualTo(EstadoReserva.PAGADA);
         assertThat(reservas.minutosOcupados(CANCHA, manana)).contains(22 * 60, 22 * 60 + 30);
+    }
+
+    @Test
+    @DisplayName("dada una reserva cuyo plazo venció, cuando corre el proceso dos veces, entonces expira una vez, libera el horario y avisa una sola vez (RF-13)")
+    void procesoDeExpiracion() {
+        // Creada hace 20 minutos con 15 de plazo: ya venció.
+        Reserva vencida = reservas.guardar(Reserva.nueva(clientes.get(0), CANCHA, manana, 17 * 60, 18 * 60,
+                MetodoPago.TRANSFERENCIA, new BigDecimal("20.00"), Instant.now().minus(Duration.ofMinutes(20)), 15));
+        assertThat(reservas.minutosOcupados(CANCHA, manana)).contains(17 * 60);
+
+        assertThat(expirar.ejecutar()).isEqualTo(1);
+        assertThat(expirar.ejecutar()).isZero();
+
+        assertThat(reservas.buscar(vencida.getId()).orElseThrow().getEstado()).isEqualTo(EstadoReserva.EXPIRADA);
+        assertThat(reservas.minutosOcupados(CANCHA, manana)).doesNotContain(17 * 60, 17 * 60 + 30);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM aviso WHERE reserva_id = ? AND tipo = 'RESERVA_EXPIRADA'",
+                Integer.class, vencida.getId())).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("dado un aviso de una sola vez, cuando se intenta guardar de nuevo, entonces el índice de V9 lo impide (RF-13)")
+    void avisoUnaSolaVez() {
+        Reserva r = reservar.reservar(clientes.get(0), CANCHA, manana, List.of("12:00", "12:30")).reserva();
+        Aviso aviso = new Aviso(clientes.get(0), r.getId(), TipoAviso.POR_EXPIRAR, "Sube tu comprobante", "Te quedan 5 minutos.",
+                Instant.now());
+
+        assertThat(notificador.notificarUnaVez(aviso)).isTrue();
+        assertThat(notificador.notificarUnaVez(aviso)).isFalse();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM aviso WHERE reserva_id = ?", Integer.class, r.getId()))
+                .isEqualTo(1);
+        // El índice también lo impide si alguien se salta la verificación previa.
+        assertThatThrownBy(() -> jdbc.update("INSERT INTO aviso (usuario_id, reserva_id, tipo, titulo, mensaje, fecha_creacion)"
+                + " VALUES (?, ?, 'POR_EXPIRAR', 't', 'm', NOW())", clientes.get(0), r.getId()))
+                .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
     }
 }

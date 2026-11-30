@@ -9,4 +9,12 @@ package com.canchapp.notificaciones.domain;
 public interface Notificador {
 
     void notificar(Aviso aviso);
+
+    /**
+     * Avisa solo si esa reserva todavía no tiene un aviso de ese tipo. Lo usan las tareas de cada
+     * minuto (RF-13), que deben ser idempotentes: correr dos veces no repite el aviso.
+     *
+     * @return {@code true} si se avisó ahora; {@code false} si ya se había avisado
+     */
+    boolean notificarUnaVez(Aviso aviso);
 }

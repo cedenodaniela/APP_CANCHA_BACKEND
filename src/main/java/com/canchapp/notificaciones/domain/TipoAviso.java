@@ -1,9 +1,15 @@
 package com.canchapp.notificaciones.domain;
 
-/** De qué trata un aviso. RF-13 agrega los de expiración y el recordatorio del partido. */
+/** De qué trata un aviso (RF-09, RF-13). */
 public enum TipoAviso {
     /** El administrador aprobó el comprobante: la reserva quedó PAGADA (RF-09). */
     PAGO_APROBADO,
     /** El administrador rechazó el comprobante: la reserva quedó RECHAZADA y el horario libre (RN-06). */
-    COMPROBANTE_RECHAZADO
+    COMPROBANTE_RECHAZADO,
+    /** Faltan pocos minutos para que venza el plazo del comprobante (RF-13). Una vez por reserva. */
+    POR_EXPIRAR,
+    /** El plazo del comprobante venció: la reserva expiró y el horario quedó libre (RF-13). Una vez por reserva. */
+    RESERVA_EXPIRADA,
+    /** Recordatorio antes del partido (RF-13). Una vez por reserva. */
+    RECORDATORIO_PARTIDO
 }

@@ -89,6 +89,24 @@ public class ReservaJpaAdapter implements ReservaRepository {
     }
 
     @Override
+    public List<Reserva> buscarPendientesQueVencenHasta(Instant limite) {
+        return reservas.findByEstadoAndVenceComprobanteLessThanEqual(EstadoReserva.PENDIENTE_COMPROBANTE, aFecha(limite))
+                .stream().map(ReservaJpaAdapter::aDominio).toList();
+    }
+
+    @Override
+    public List<Reserva> buscarPorEstadosEntre(Set<EstadoReserva> estados, LocalDate desde, LocalDate hasta) {
+        return reservas.findByEstadoInAndFechaBetween(estados, desde, hasta).stream()
+                .map(ReservaJpaAdapter::aDominio).toList();
+    }
+
+    @Override
+    public List<Reserva> buscarPorEstadoHasta(EstadoReserva estado, LocalDate hasta) {
+        return reservas.findByEstadoAndFechaLessThanEqual(estado, hasta).stream()
+                .map(ReservaJpaAdapter::aDominio).toList();
+    }
+
+    @Override
     public Set<Integer> minutosOcupados(Long canchaId, LocalDate fecha) {
         return new HashSet<>(bloques.minutosActivos(canchaId, fecha));
     }
