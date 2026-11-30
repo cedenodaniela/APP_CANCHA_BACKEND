@@ -73,6 +73,10 @@ Ramas `main`, `calidad` y `desarrollo`. Cada RF va en `feature/RF-XX_nombre-brev
 
 Este repositorio publica el `openapi.json` (springdoc). Es el **contrato** que `APP_CANCHA_MOVIL` y `APP_CANCHA_WEB` validan en su CI: si cambias un DTO, el cambio se detecta en el Pull Request.
 
+- El contrato vive versionado en `contrato/openapi.json`. `ContratoOpenApiTest` lo genera y lo compara: si cambias un endpoint o un DTO y no lo actualizas, la prueba falla.
+- Para actualizarlo, revisa el cambio y ejecuta `./mvnw test -Dtest=ContratoOpenApiTest -Dcontrato.actualizar=true`. Commitea el archivo junto con el cambio de la API.
+- El CI sube `target/openapi.json` como artefacto (`openapi`) en cada ejecución.
+
 ## Seguridad
 
 Contraseñas con BCrypt, JWT HS256, autorización por rol en cada endpoint y HTTPS. Un comprobante solo lo ven su dueño y el administrador, servido por un endpoint autenticado. **Nunca** subas `.env`, contraseñas de base de datos, la clave JWT ni credenciales de Firebase.

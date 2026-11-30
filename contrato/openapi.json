@@ -1,0 +1,1576 @@
+{
+  "components" : {
+    "schemas" : {
+      "BloqueoDto" : {
+        "properties" : {
+          "canchaId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "fecha" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "fin" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "inicio" : {
+            "type" : "string"
+          },
+          "motivo" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "CanchaRespuesta" : {
+        "properties" : {
+          "activa" : {
+            "type" : "boolean"
+          },
+          "anchoMetros" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "fotoVersion" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "largoMetros" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "nombre" : {
+            "type" : "string"
+          },
+          "tipoCesped" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "ComplejoDto" : {
+        "properties" : {
+          "direccion" : {
+            "type" : "string"
+          },
+          "nombre" : {
+            "type" : "string"
+          },
+          "telefono" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "ComprobantePendienteRespuesta" : {
+        "properties" : {
+          "cancha" : {
+            "type" : "string"
+          },
+          "canchaId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "cliente" : {
+            "type" : "string"
+          },
+          "fecha" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "fin" : {
+            "type" : "string"
+          },
+          "inicio" : {
+            "type" : "string"
+          },
+          "reservaId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "subidoEn" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "telefono" : {
+            "type" : "string"
+          },
+          "total" : {
+            "type" : "number"
+          }
+        },
+        "type" : "object"
+      },
+      "ComprobanteRespuesta" : {
+        "properties" : {
+          "estado" : {
+            "enum" : [ "PENDIENTE_COMPROBANTE", "EN_VERIFICACION", "CONFIRMADA", "PAGADA", "COMPLETADA", "EXPIRADA", "RECHAZADA", "NO_ASISTIO", "CANCELADA" ],
+            "type" : "string"
+          },
+          "reservaId" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "ConfiguracionRespuesta" : {
+        "properties" : {
+          "actualizadaEn" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "complejo" : {
+            "$ref" : "#/components/schemas/ComplejoDto"
+          },
+          "datosBancarios" : {
+            "$ref" : "#/components/schemas/DatosBancariosDto"
+          },
+          "politica" : {
+            "$ref" : "#/components/schemas/PoliticaDto"
+          }
+        },
+        "type" : "object"
+      },
+      "CotizacionRespuesta" : {
+        "properties" : {
+          "cancha" : {
+            "type" : "string"
+          },
+          "canchaId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "fecha" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "fin" : {
+            "type" : "string"
+          },
+          "inicio" : {
+            "type" : "string"
+          },
+          "metodoPago" : {
+            "enum" : [ "TRANSFERENCIA", "EFECTIVO", "SALDO_FAVOR" ],
+            "type" : "string"
+          },
+          "minutosParaComprobante" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "total" : {
+            "type" : "number"
+          }
+        },
+        "type" : "object"
+      },
+      "DatosBancarios" : {
+        "properties" : {
+          "banco" : {
+            "type" : "string"
+          },
+          "numeroCuenta" : {
+            "type" : "string"
+          },
+          "tipoCuenta" : {
+            "enum" : [ "AHORROS", "CORRIENTE" ],
+            "type" : "string"
+          },
+          "titular" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "DatosBancariosDto" : {
+        "properties" : {
+          "banco" : {
+            "type" : "string"
+          },
+          "numeroCuenta" : {
+            "type" : "string"
+          },
+          "tipoCuenta" : {
+            "type" : "string"
+          },
+          "titular" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "DiaDto" : {
+        "properties" : {
+          "abierto" : {
+            "type" : "boolean"
+          },
+          "apertura" : {
+            "type" : "string"
+          },
+          "cierre" : {
+            "type" : "string"
+          },
+          "dia" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "DisponibilidadRespuesta" : {
+        "properties" : {
+          "canchas" : {
+            "items" : {
+              "$ref" : "#/components/schemas/CanchaRespuesta"
+            },
+            "type" : "array"
+          },
+          "fecha" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "fechasPermitidas" : {
+            "items" : {
+              "format" : "date",
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        },
+        "type" : "object"
+      },
+      "HorarioDto" : {
+        "properties" : {
+          "dias" : {
+            "items" : {
+              "$ref" : "#/components/schemas/DiaDto"
+            },
+            "type" : "array"
+          }
+        },
+        "type" : "object"
+      },
+      "LoginRespuesta" : {
+        "properties" : {
+          "expiraEn" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "token" : {
+            "type" : "string"
+          },
+          "usuario" : {
+            "$ref" : "#/components/schemas/UsuarioSesion"
+          }
+        },
+        "type" : "object"
+      },
+      "LoginSolicitud" : {
+        "properties" : {
+          "email" : {
+            "type" : "string"
+          },
+          "password" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "PoliticaDto" : {
+        "properties" : {
+          "diasAnticipacion" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "horasPlazoCancelacion" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "limitarTrasInasistencia" : {
+            "type" : "boolean"
+          },
+          "maxReservasEfectivo" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "minutosExpiracion" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "RegistroSolicitud" : {
+        "properties" : {
+          "apellido" : {
+            "type" : "string"
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "nombre" : {
+            "type" : "string"
+          },
+          "password" : {
+            "type" : "string"
+          },
+          "telefono" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "ReservaDetalleRespuesta" : {
+        "properties" : {
+          "cancha" : {
+            "type" : "string"
+          },
+          "canchaId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "datosBancarios" : {
+            "$ref" : "#/components/schemas/DatosBancarios"
+          },
+          "estado" : {
+            "enum" : [ "PENDIENTE_COMPROBANTE", "EN_VERIFICACION", "CONFIRMADA", "PAGADA", "COMPLETADA", "EXPIRADA", "RECHAZADA", "NO_ASISTIO", "CANCELADA" ],
+            "type" : "string"
+          },
+          "fecha" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "fin" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "inicio" : {
+            "type" : "string"
+          },
+          "metodoPago" : {
+            "enum" : [ "TRANSFERENCIA", "EFECTIVO", "SALDO_FAVOR" ],
+            "type" : "string"
+          },
+          "motivoRechazo" : {
+            "type" : "string"
+          },
+          "total" : {
+            "type" : "number"
+          },
+          "venceComprobanteEn" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "ReservaRespuesta" : {
+        "properties" : {
+          "cancha" : {
+            "type" : "string"
+          },
+          "canchaId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "estado" : {
+            "enum" : [ "PENDIENTE_COMPROBANTE", "EN_VERIFICACION", "CONFIRMADA", "PAGADA", "COMPLETADA", "EXPIRADA", "RECHAZADA", "NO_ASISTIO", "CANCELADA" ],
+            "type" : "string"
+          },
+          "fecha" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "fin" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "inicio" : {
+            "type" : "string"
+          },
+          "metodoPago" : {
+            "enum" : [ "TRANSFERENCIA", "EFECTIVO", "SALDO_FAVOR" ],
+            "type" : "string"
+          },
+          "total" : {
+            "type" : "number"
+          },
+          "venceComprobanteEn" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "ReservaSolicitud" : {
+        "properties" : {
+          "bloques" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "canchaId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "fecha" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "RespuestaRecuperacion" : {
+        "properties" : {
+          "mensaje" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "SolicitudBloqueo" : {
+        "properties" : {
+          "canchaId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "confirmar" : {
+            "type" : "boolean"
+          },
+          "fecha" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "fin" : {
+            "type" : "string"
+          },
+          "inicio" : {
+            "type" : "string"
+          },
+          "motivo" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "SolicitudCancha" : {
+        "properties" : {
+          "anchoMetros" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "largoMetros" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "nombre" : {
+            "type" : "string"
+          },
+          "tipoCesped" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "SolicitudConfiguracion" : {
+        "properties" : {
+          "complejo" : {
+            "$ref" : "#/components/schemas/ComplejoDto"
+          },
+          "datosBancarios" : {
+            "$ref" : "#/components/schemas/DatosBancariosDto"
+          },
+          "politica" : {
+            "$ref" : "#/components/schemas/PoliticaDto"
+          }
+        },
+        "type" : "object"
+      },
+      "SolicitudDia" : {
+        "properties" : {
+          "abierto" : {
+            "type" : "boolean"
+          },
+          "apertura" : {
+            "type" : "string"
+          },
+          "cierre" : {
+            "type" : "string"
+          },
+          "dia" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "SolicitudEstado" : {
+        "properties" : {
+          "activa" : {
+            "type" : "boolean"
+          },
+          "confirmar" : {
+            "type" : "boolean"
+          }
+        },
+        "type" : "object"
+      },
+      "SolicitudHorario" : {
+        "properties" : {
+          "dias" : {
+            "items" : {
+              "$ref" : "#/components/schemas/SolicitudDia"
+            },
+            "type" : "array"
+          }
+        },
+        "type" : "object"
+      },
+      "SolicitudRechazo" : {
+        "properties" : {
+          "motivo" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "SolicitudRecuperacion" : {
+        "properties" : {
+          "email" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "SolicitudRestablecer" : {
+        "properties" : {
+          "password" : {
+            "type" : "string"
+          },
+          "token" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "SolicitudTarifa" : {
+        "properties" : {
+          "dias" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "fin" : {
+            "type" : "string"
+          },
+          "inicio" : {
+            "type" : "string"
+          },
+          "precioHora" : {
+            "type" : "number"
+          }
+        },
+        "type" : "object"
+      },
+      "TarifaDto" : {
+        "properties" : {
+          "dias" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "fin" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "inicio" : {
+            "type" : "string"
+          },
+          "precioHora" : {
+            "type" : "number"
+          }
+        },
+        "type" : "object"
+      },
+      "UsuarioRespuesta" : {
+        "properties" : {
+          "apellido" : {
+            "type" : "string"
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "nombre" : {
+            "type" : "string"
+          },
+          "rol" : {
+            "type" : "string"
+          },
+          "telefono" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "UsuarioSesion" : {
+        "properties" : {
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "nombre" : {
+            "type" : "string"
+          },
+          "rol" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "VerificacionRespuesta" : {
+        "properties" : {
+          "estado" : {
+            "enum" : [ "PENDIENTE_COMPROBANTE", "EN_VERIFICACION", "CONFIRMADA", "PAGADA", "COMPLETADA", "EXPIRADA", "RECHAZADA", "NO_ASISTIO", "CANCELADA" ],
+            "type" : "string"
+          },
+          "reservaId" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      }
+    },
+    "securitySchemes" : {
+      "jwt" : {
+        "bearerFormat" : "JWT",
+        "description" : "Token de POST /api/v1/auth/login. Vence a las 24 h (RNF-02).",
+        "scheme" : "bearer",
+        "type" : "http"
+      }
+    }
+  },
+  "info" : {
+    "description" : "API REST del sistema de reservas del Complejo Deportivo Calceta. Los errores tienen siempre el cuerpo {codigo, mensaje}.",
+    "title" : "CanchApp · API",
+    "version" : "v1"
+  },
+  "openapi" : "3.0.1",
+  "paths" : {
+    "/api/v1/auth/login" : {
+      "post" : {
+        "operationId" : "login",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/LoginSolicitud"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LoginRespuesta"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "auth-controller" ]
+      }
+    },
+    "/api/v1/auth/recuperacion" : {
+      "post" : {
+        "operationId" : "solicitar",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SolicitudRecuperacion"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "202" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RespuestaRecuperacion"
+                }
+              }
+            },
+            "description" : "Accepted"
+          }
+        },
+        "tags" : [ "recuperacion-controller" ]
+      }
+    },
+    "/api/v1/auth/recuperacion/restablecer" : {
+      "post" : {
+        "operationId" : "restablecer",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SolicitudRestablecer"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "recuperacion-controller" ]
+      }
+    },
+    "/api/v1/auth/sesion" : {
+      "get" : {
+        "operationId" : "sesion",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UsuarioSesion"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "auth-controller" ]
+      }
+    },
+    "/api/v1/bloqueos" : {
+      "get" : {
+        "operationId" : "listar_2",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/BloqueoDto"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "bloqueo-controller" ]
+      },
+      "post" : {
+        "operationId" : "crear_2",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SolicitudBloqueo"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BloqueoDto"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "tags" : [ "bloqueo-controller" ]
+      }
+    },
+    "/api/v1/bloqueos/{id}" : {
+      "delete" : {
+        "operationId" : "eliminar_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "bloqueo-controller" ]
+      }
+    },
+    "/api/v1/canchas" : {
+      "get" : {
+        "operationId" : "listar_1",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/CanchaRespuesta"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "cancha-controller" ]
+      },
+      "post" : {
+        "operationId" : "crear_1",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SolicitudCancha"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CanchaRespuesta"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "tags" : [ "cancha-controller" ]
+      }
+    },
+    "/api/v1/canchas/{id}" : {
+      "get" : {
+        "operationId" : "obtener_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CanchaRespuesta"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "cancha-controller" ]
+      },
+      "put" : {
+        "operationId" : "editar_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SolicitudCancha"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CanchaRespuesta"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "cancha-controller" ]
+      }
+    },
+    "/api/v1/canchas/{id}/estado" : {
+      "patch" : {
+        "operationId" : "cambiarEstado",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SolicitudEstado"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CanchaRespuesta"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "cancha-controller" ]
+      }
+    },
+    "/api/v1/canchas/{id}/foto" : {
+      "get" : {
+        "operationId" : "foto",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "object"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "cancha-controller" ]
+      },
+      "put" : {
+        "operationId" : "subirFoto",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "properties" : {
+                  "foto" : {
+                    "format" : "binary",
+                    "type" : "string"
+                  }
+                },
+                "required" : [ "foto" ],
+                "type" : "object"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CanchaRespuesta"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "cancha-controller" ]
+      }
+    },
+    "/api/v1/comprobantes/pendientes" : {
+      "get" : {
+        "operationId" : "pendientes",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/ComprobantePendienteRespuesta"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "verificacion-controller" ]
+      }
+    },
+    "/api/v1/configuracion" : {
+      "get" : {
+        "operationId" : "consultar_2",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ConfiguracionRespuesta"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "configuracion-controller" ]
+      },
+      "put" : {
+        "operationId" : "actualizar_1",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SolicitudConfiguracion"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ConfiguracionRespuesta"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "configuracion-controller" ]
+      }
+    },
+    "/api/v1/disponibilidad" : {
+      "get" : {
+        "operationId" : "consultar_1",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "canchaId",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "fecha",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DisponibilidadRespuesta"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "disponibilidad-controller" ]
+      }
+    },
+    "/api/v1/horario" : {
+      "get" : {
+        "operationId" : "consultar",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/HorarioDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "horario-controller" ]
+      },
+      "put" : {
+        "operationId" : "actualizar",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SolicitudHorario"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/HorarioDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "horario-controller" ]
+      }
+    },
+    "/api/v1/reservas" : {
+      "post" : {
+        "operationId" : "reservar",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReservaSolicitud"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ReservaRespuesta"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "tags" : [ "reserva-controller" ]
+      }
+    },
+    "/api/v1/reservas/cotizacion" : {
+      "post" : {
+        "operationId" : "cotizar",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReservaSolicitud"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CotizacionRespuesta"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "reserva-controller" ]
+      }
+    },
+    "/api/v1/reservas/en-curso" : {
+      "get" : {
+        "operationId" : "enCurso",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/ReservaDetalleRespuesta"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "reserva-controller" ]
+      }
+    },
+    "/api/v1/reservas/{id}" : {
+      "get" : {
+        "operationId" : "detalle",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ReservaDetalleRespuesta"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "reserva-controller" ]
+      }
+    },
+    "/api/v1/reservas/{id}/aprobar" : {
+      "post" : {
+        "operationId" : "aprobar",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/VerificacionRespuesta"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "verificacion-controller" ]
+      }
+    },
+    "/api/v1/reservas/{id}/comprobante" : {
+      "get" : {
+        "operationId" : "obtener",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "format" : "byte",
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "comprobante-controller" ]
+      },
+      "put" : {
+        "operationId" : "subir",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "properties" : {
+                  "comprobante" : {
+                    "format" : "binary",
+                    "type" : "string"
+                  }
+                },
+                "required" : [ "comprobante" ],
+                "type" : "object"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ComprobanteRespuesta"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "comprobante-controller" ]
+      }
+    },
+    "/api/v1/reservas/{id}/rechazar" : {
+      "post" : {
+        "operationId" : "rechazar",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SolicitudRechazo"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/VerificacionRespuesta"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "verificacion-controller" ]
+      }
+    },
+    "/api/v1/tarifas" : {
+      "get" : {
+        "operationId" : "listar",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/TarifaDto"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "tarifa-controller" ]
+      },
+      "post" : {
+        "operationId" : "crear",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SolicitudTarifa"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TarifaDto"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "tags" : [ "tarifa-controller" ]
+      }
+    },
+    "/api/v1/tarifas/{id}" : {
+      "delete" : {
+        "operationId" : "eliminar",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "tarifa-controller" ]
+      },
+      "put" : {
+        "operationId" : "editar",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SolicitudTarifa"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TarifaDto"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "tarifa-controller" ]
+      }
+    },
+    "/api/v1/usuarios" : {
+      "post" : {
+        "operationId" : "registrar",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RegistroSolicitud"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UsuarioRespuesta"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "usuario-controller" ]
+      }
+    }
+  },
+  "security" : [ {
+    "jwt" : [ ]
+  } ],
+  "servers" : [ {
+    "description" : "Generated server url",
+    "url" : "http://localhost"
+  } ]
+}
