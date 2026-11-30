@@ -1,6 +1,6 @@
-package com.canchapp.canchas.infrastructure;
+package com.canchapp.shared.infrastructure.imagenes;
 
-import com.canchapp.canchas.domain.ImagenInvalidaException;
+import com.canchapp.shared.domain.imagenes.ImagenInvalidaException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -20,7 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @DisplayName("Fotos de canchas · WebP y almacenamiento (RF-04)")
-class ImagenesCanchaTest {
+class ImagenesWebpTest {
 
     private static byte[] imagen(String formato, int ancho, int alto) throws IOException {
         BufferedImage img = new BufferedImage(ancho, alto, BufferedImage.TYPE_INT_RGB);

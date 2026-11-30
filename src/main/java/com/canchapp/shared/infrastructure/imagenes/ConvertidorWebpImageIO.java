@@ -1,7 +1,7 @@
-package com.canchapp.canchas.infrastructure;
+package com.canchapp.shared.infrastructure.imagenes;
 
-import com.canchapp.canchas.domain.ConvertidorWebp;
-import com.canchapp.canchas.domain.ImagenInvalidaException;
+import com.canchapp.shared.domain.imagenes.ConvertidorWebp;
+import com.canchapp.shared.domain.imagenes.ImagenInvalidaException;
 import org.springframework.stereotype.Component;
 
 import javax.imageio.IIOImage;

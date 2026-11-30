@@ -1,5 +1,6 @@
 package com.canchapp.canchas.domain;
 
+import com.canchapp.shared.domain.imagenes.AlmacenamientoImagenes;
 import java.time.Instant;
 import java.util.Objects;
 

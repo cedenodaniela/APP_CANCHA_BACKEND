@@ -1,11 +1,12 @@
 package com.canchapp.canchas.application;
 
-import com.canchapp.canchas.domain.AlmacenamientoImagenes;
+import com.canchapp.shared.domain.imagenes.AlmacenamientoImagenes;
 import com.canchapp.canchas.domain.Cancha;
 import com.canchapp.canchas.domain.CanchaNoEncontradaException;
 import com.canchapp.canchas.domain.CanchaRepository;
-import com.canchapp.canchas.domain.ConvertidorWebp;
-import com.canchapp.canchas.domain.ImagenInvalidaException;
+import com.canchapp.shared.domain.imagenes.ConvertidorWebp;
+import com.canchapp.shared.domain.imagenes.ImagenInvalidaException;
+import com.canchapp.shared.domain.imagenes.ValidadorImagen;
 
 import java.time.Clock;
 
@@ -18,7 +19,7 @@ import java.time.Clock;
 public class SubirFotoCanchaUseCase {
 
     /** Límite de las fotos de la app (AGENTS.md §6). */
-    public static final int BYTES_MAXIMOS = 5 * 1024 * 1024;
+    public static final int BYTES_MAXIMOS = ValidadorImagen.BYTES_MAXIMOS;
 
     private final CanchaRepository canchas;
     private final ConvertidorWebp convertidor;
@@ -49,33 +50,8 @@ public class SubirFotoCanchaUseCase {
         return conFoto;
     }
 
-    /** Revisa la firma de los bytes, no la extensión ni el tipo que declara el cliente. */
+    /** @see ValidadorImagen#validar */
     static void validar(byte[] imagen) {
-        if (imagen == null || imagen.length == 0) {
-            throw new ImagenInvalidaException("Adjunta la imagen.");
-        }
-        if (imagen.length > BYTES_MAXIMOS) {
-            throw new ImagenInvalidaException("La imagen debe pesar como máximo 5 MB.");
-        }
-        if (!esJpg(imagen) && !esPng(imagen)) {
-            throw new ImagenInvalidaException("La imagen debe ser JPG o PNG.");
-        }
-    }
-
-    private static boolean esJpg(byte[] b) {
-        return b.length >= 3 && (b[0] & 0xFF) == 0xFF && (b[1] & 0xFF) == 0xD8 && (b[2] & 0xFF) == 0xFF;
-    }
-
-    private static boolean esPng(byte[] b) {
-        byte[] firma = {(byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A};
-        if (b.length < firma.length) {
-            return false;
-        }
-        for (int i = 0; i < firma.length; i++) {
-            if (b[i] != firma[i]) {
-                return false;
-            }
-        }
-        return true;
+        ValidadorImagen.validar(imagen);
     }
 }

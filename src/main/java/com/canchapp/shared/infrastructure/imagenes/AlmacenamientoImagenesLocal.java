@@ -1,6 +1,6 @@
-package com.canchapp.canchas.infrastructure;
+package com.canchapp.shared.infrastructure.imagenes;
 
-import com.canchapp.canchas.domain.AlmacenamientoImagenes;
+import com.canchapp.shared.domain.imagenes.AlmacenamientoImagenes;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
