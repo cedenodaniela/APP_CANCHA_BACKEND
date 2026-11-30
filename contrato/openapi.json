@@ -1,6 +1,39 @@
 {
   "components" : {
     "schemas" : {
+      "AgendaRespuesta" : {
+        "properties" : {
+          "canchas" : {
+            "items" : {
+              "$ref" : "#/components/schemas/CanchaAgendaRespuesta"
+            },
+            "type" : "array"
+          },
+          "fecha" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "BloqueoAgendaRespuesta" : {
+        "properties" : {
+          "fin" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "inicio" : {
+            "type" : "string"
+          },
+          "motivo" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "BloqueoDto" : {
         "properties" : {
           "canchaId" : {
@@ -23,6 +56,33 @@
           },
           "motivo" : {
             "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "CanchaAgendaRespuesta" : {
+        "properties" : {
+          "activa" : {
+            "type" : "boolean"
+          },
+          "bloqueos" : {
+            "items" : {
+              "$ref" : "#/components/schemas/BloqueoAgendaRespuesta"
+            },
+            "type" : "array"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "nombre" : {
+            "type" : "string"
+          },
+          "reservas" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ReservaAgendaRespuesta"
+            },
+            "type" : "array"
           }
         },
         "type" : "object"
@@ -343,6 +403,38 @@
           },
           "telefono" : {
             "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "ReservaAgendaRespuesta" : {
+        "properties" : {
+          "cliente" : {
+            "type" : "string"
+          },
+          "estado" : {
+            "enum" : [ "PENDIENTE_COMPROBANTE", "EN_VERIFICACION", "CONFIRMADA", "PAGADA", "COMPLETADA", "EXPIRADA", "RECHAZADA", "NO_ASISTIO", "CANCELADA" ],
+            "type" : "string"
+          },
+          "fin" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "inicio" : {
+            "type" : "string"
+          },
+          "metodoPago" : {
+            "enum" : [ "TRANSFERENCIA", "EFECTIVO", "SALDO_FAVOR" ],
+            "type" : "string"
+          },
+          "telefono" : {
+            "type" : "string"
+          },
+          "total" : {
+            "type" : "number"
           }
         },
         "type" : "object"
@@ -698,6 +790,32 @@
   },
   "openapi" : "3.0.1",
   "paths" : {
+    "/api/v1/agenda" : {
+      "get" : {
+        "operationId" : "agenda",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "fecha",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AgendaRespuesta"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "agenda-controller" ]
+      }
+    },
     "/api/v1/auth/login" : {
       "post" : {
         "operationId" : "login",
