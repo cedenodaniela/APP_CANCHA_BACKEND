@@ -1,5 +1,6 @@
 package com.canchapp.reservas.domain;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -28,6 +29,18 @@ public interface ReservaRepository {
 
     /** Reservas cuyo comprobante espera al administrador (RF-09). */
     List<Reserva> buscarEnVerificacion();
+
+    /**
+     * Reservas {@code PENDIENTE_COMPROBANTE} cuyo plazo vence en {@code limite} o antes (RF-13): con
+     * {@code limite} = ahora son las vencidas; con ahora + 5 minutos, las que están por vencer.
+     */
+    List<Reserva> buscarPendientesQueVencenHasta(Instant limite);
+
+    /** Reservas en alguno de esos estados con fecha entre {@code desde} y {@code hasta}, incluidas (RF-13). */
+    List<Reserva> buscarPorEstadosEntre(Set<EstadoReserva> estados, LocalDate desde, LocalDate hasta);
+
+    /** Reservas en ese estado con fecha hasta {@code hasta}, incluida: también las de días pasados (RF-13). */
+    List<Reserva> buscarPorEstadoHasta(EstadoReserva estado, LocalDate hasta);
 
     /** Minuto de inicio de cada bloque ocupado por una reserva activa de esa cancha y fecha. */
     Set<Integer> minutosOcupados(Long canchaId, LocalDate fecha);

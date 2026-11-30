@@ -5,10 +5,17 @@ import com.canchapp.configuracion.domain.ConfiguracionRepository;
 import com.canchapp.horarios.domain.BloqueoRepository;
 import com.canchapp.horarios.domain.HorarioRepository;
 import com.canchapp.horarios.domain.TarifaRepository;
+import com.canchapp.notificaciones.domain.Notificador;
+import com.canchapp.reservas.application.AvisarExpiracionUseCase;
+import com.canchapp.reservas.application.CompletarReservasUseCase;
 import com.canchapp.reservas.application.ConsultarDisponibilidadUseCase;
+import com.canchapp.reservas.application.ExpirarReservasUseCase;
+import com.canchapp.reservas.application.RecordarPartidoUseCase;
 import com.canchapp.reservas.application.ConsultarReservasUseCase;
 import com.canchapp.reservas.application.ReservarCanchaUseCase;
+import com.canchapp.reservas.domain.DevolucionSaldo;
 import com.canchapp.reservas.domain.ReservaRepository;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -44,5 +51,41 @@ public class ConfiguracionReservas {
     public ConsultarReservasUseCase consultarReservasUseCase(ReservaRepository reservas, CanchaRepository canchas,
                                                              ConfiguracionRepository configuracion, Clock reloj) {
         return new ConsultarReservasUseCase(reservas, canchas, configuracion, reloj);
+    }
+
+    // ------------------------------------------------------------ Procesos automáticos (RF-13)
+
+    /**
+     * Ninguna reserva usa saldo a favor hasta RF-11 (iteración 3): no hay nada que devolver. RF-11
+     * reemplaza este bean por el del módulo {@code pagos}.
+     */
+    @Bean
+    public DevolucionSaldo devolucionSaldo() {
+        return reserva -> { };
+    }
+
+    @Bean
+    public ExpirarReservasUseCase expirarReservasUseCase(ReservaRepository reservas, DevolucionSaldo devolucion,
+                                                         Notificador notificador, CanchaRepository canchas, Clock reloj) {
+        return new ExpirarReservasUseCase(reservas, devolucion, notificador, canchas, reloj);
+    }
+
+    @Bean
+    public AvisarExpiracionUseCase avisarExpiracionUseCase(ReservaRepository reservas, Notificador notificador,
+                                                           CanchaRepository canchas, Clock reloj,
+                                                           @Value("${canchapp.avisos.minutos-antes-de-expirar:5}") int minutos) {
+        return new AvisarExpiracionUseCase(reservas, notificador, canchas, reloj, minutos);
+    }
+
+    @Bean
+    public RecordarPartidoUseCase recordarPartidoUseCase(ReservaRepository reservas, Notificador notificador,
+                                                         CanchaRepository canchas, Clock reloj,
+                                                         @Value("${canchapp.avisos.horas-antes-del-partido:2}") int horas) {
+        return new RecordarPartidoUseCase(reservas, notificador, canchas, reloj, horas);
+    }
+
+    @Bean
+    public CompletarReservasUseCase completarReservasUseCase(ReservaRepository reservas, Clock reloj) {
+        return new CompletarReservasUseCase(reservas, reloj);
     }
 }

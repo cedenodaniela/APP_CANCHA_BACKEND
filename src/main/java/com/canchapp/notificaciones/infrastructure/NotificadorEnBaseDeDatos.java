@@ -5,6 +5,7 @@ import com.canchapp.notificaciones.domain.Notificador;
 import com.canchapp.notificaciones.infrastructure.entity.AvisoEntity;
 import com.canchapp.notificaciones.infrastructure.entity.AvisoJpa;
 import com.canchapp.shared.infrastructure.ConfiguracionTiempo;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDateTime;
@@ -25,6 +26,27 @@ public class NotificadorEnBaseDeDatos implements Notificador {
 
     @Override
     public void notificar(Aviso aviso) {
+        avisos.save(aEntidad(aviso));
+    }
+
+    /**
+     * Revisa primero si ya existe; si dos tareas llegan a la vez, el índice único
+     * {@code ux_aviso_una_vez_por_reserva} (V9) rechaza el segundo y aquí se ignora.
+     */
+    @Override
+    public boolean notificarUnaVez(Aviso aviso) {
+        if (aviso.reservaId() != null && avisos.existsByReservaIdAndTipo(aviso.reservaId(), aviso.tipo())) {
+            return false;
+        }
+        try {
+            avisos.saveAndFlush(aEntidad(aviso));
+            return true;
+        } catch (DataIntegrityViolationException yaExistia) {
+            return false;
+        }
+    }
+
+    private static AvisoEntity aEntidad(Aviso aviso) {
         AvisoEntity e = new AvisoEntity();
         e.setUsuarioId(aviso.usuarioId());
         e.setReservaId(aviso.reservaId());
@@ -32,6 +54,6 @@ public class NotificadorEnBaseDeDatos implements Notificador {
         e.setTitulo(aviso.titulo());
         e.setMensaje(aviso.mensaje());
         e.setFechaCreacion(LocalDateTime.ofInstant(aviso.creadoEn(), ConfiguracionTiempo.ZONA_COMPLEJO));
-        avisos.save(e);
+        return e;
     }
 }
