@@ -4,7 +4,10 @@ import com.canchapp.canchas.domain.Cancha;
 import com.canchapp.canchas.domain.CanchaRepository;
 import com.canchapp.configuracion.domain.Complejo;
 import com.canchapp.configuracion.domain.ConfiguracionRepository;
+import com.canchapp.reservas.domain.EstadoReserva;
+import com.canchapp.reservas.domain.PaginaReservas;
 import com.canchapp.reservas.domain.Reserva;
+import com.canchapp.reservas.domain.ReservaInvalidaException;
 import com.canchapp.reservas.domain.ReservaNoEncontradaException;
 import com.canchapp.reservas.domain.ReservaRepository;
 
@@ -20,6 +23,9 @@ import java.util.Objects;
  * cancha y los datos bancarios del complejo (RF-03). {@link #enCurso} devuelve las reservas del
  * cliente que todavía esperan su comprobante, para que pueda volver a pagarlas si cerró la app.
  * <p>
+ * {@link #proximas} y {@link #historial} son «Mis reservas» (RF-14): las vigentes, de la más cercana a la
+ * más lejana, y las cerradas, de la más reciente a la más antigua y por páginas.
+ * <p>
  * Una reserva cuyo plazo para el comprobante ya pasó se expira al consultarla (RN-05): así el
  * cliente nunca ve un contador en negativo. La tarea programada de RF-13 hará lo mismo cada minuto;
  * expirar es idempotente, así que las dos no chocan.
@@ -31,6 +37,13 @@ public class ConsultarReservasUseCase {
     /** Una reserva con el nombre de su cancha y los datos bancarios para transferir. */
     public record ReservaDetalle(Reserva reserva, String cancha, Complejo complejo) {
     }
+
+    /** Una página del historial (RF-14). */
+    public record PaginaDetalles(List<ReservaDetalle> reservas, int pagina, boolean hayMas) {
+    }
+
+    /** Reservas por página del historial: suficientes para llenar la pantalla del celular. */
+    public static final int TAMANO_PAGINA = 20;
 
     private final ReservaRepository reservas;
     private final CanchaRepository canchas;
@@ -66,6 +79,31 @@ public class ConsultarReservasUseCase {
                 .filter(Reserva::bloqueaHorario)
                 .map(this::conDatos)
                 .toList();
+    }
+
+    /**
+     * Las reservas vigentes del cliente (pendientes de comprobante, en verificación, confirmadas y
+     * pagadas), de la que empieza antes a la que empieza después (RF-14). Una pendiente que acaba de
+     * vencer se expira y pasa al historial.
+     */
+    public List<ReservaDetalle> proximas(Long clienteId) {
+        Instant ahora = reloj.instant();
+        return reservas.buscarDeCliente(clienteId, EstadoReserva.activos()).stream()
+                .map(r -> alDia(r, ahora))
+                .filter(Reserva::bloqueaHorario)
+                .map(this::conDatos)
+                .toList();
+    }
+
+    /** Página del historial del cliente: sus reservas cerradas, de la más reciente a la más antigua (RF-14). */
+    public PaginaDetalles historial(Long clienteId, int pagina) {
+        if (pagina < 0) {
+            throw ReservaInvalidaException.datos("La página no puede ser negativa.");
+        }
+        PaginaReservas parte = reservas.buscarPaginaDeCliente(clienteId, EstadoReserva.cerrados(), pagina,
+                TAMANO_PAGINA);
+        return new PaginaDetalles(parte.reservas().stream().map(this::conDatos).toList(), parte.pagina(),
+                parte.hayMas());
     }
 
     /** Si el plazo del comprobante ya pasó, la reserva se expira y se guarda antes de mostrarla (RN-05). */

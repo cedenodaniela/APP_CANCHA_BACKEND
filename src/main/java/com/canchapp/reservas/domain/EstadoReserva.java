@@ -37,4 +37,9 @@ public enum EstadoReserva {
     public static Set<EstadoReserva> activos() {
         return EnumSet.copyOf(ACTIVOS);
     }
+
+    /** Los estados en que la reserva ya terminó o se cerró: forman el historial del cliente (RF-14). */
+    public static Set<EstadoReserva> cerrados() {
+        return EnumSet.complementOf(EnumSet.copyOf(ACTIVOS));
+    }
 }

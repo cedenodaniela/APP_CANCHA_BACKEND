@@ -285,6 +285,24 @@
         },
         "type" : "object"
       },
+      "MisReservasRespuesta" : {
+        "properties" : {
+          "hayMas" : {
+            "type" : "boolean"
+          },
+          "pagina" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "reservas" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ReservaDetalleRespuesta"
+            },
+            "type" : "array"
+          }
+        },
+        "type" : "object"
+      },
       "PoliticaDto" : {
         "properties" : {
           "diasAnticipacion" : {
@@ -1266,6 +1284,42 @@
                     "$ref" : "#/components/schemas/ReservaDetalleRespuesta"
                   },
                   "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "reserva-controller" ]
+      }
+    },
+    "/api/v1/reservas/mias" : {
+      "get" : {
+        "operationId" : "mias",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "vista",
+          "required" : false,
+          "schema" : {
+            "default" : "proximas",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "pagina",
+          "required" : false,
+          "schema" : {
+            "default" : 0,
+            "format" : "int32",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MisReservasRespuesta"
                 }
               }
             },

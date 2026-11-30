@@ -8,6 +8,7 @@ import com.canchapp.notificaciones.domain.TipoAviso;
 import com.canchapp.reservas.domain.DevolucionSaldo;
 import com.canchapp.reservas.domain.EstadoReserva;
 import com.canchapp.reservas.domain.MetodoPago;
+import com.canchapp.reservas.domain.PaginaReservas;
 import com.canchapp.reservas.domain.Reserva;
 import com.canchapp.reservas.domain.ReservaModificadaException;
 import com.canchapp.reservas.domain.ReservaRepository;
@@ -311,6 +312,16 @@ class ProcesosAutomaticosTest {
 
         @Override
         public List<Reserva> buscarEnVerificacion() {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public List<Reserva> buscarDeCliente(Long clienteId, Set<EstadoReserva> estados) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public PaginaReservas buscarPaginaDeCliente(Long clienteId, Set<EstadoReserva> estados, int pagina, int tamano) {
             throw new UnsupportedOperationException();
         }
 

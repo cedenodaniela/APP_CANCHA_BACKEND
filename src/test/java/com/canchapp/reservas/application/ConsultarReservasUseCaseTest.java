@@ -11,6 +11,8 @@ import com.canchapp.reservas.application.ConsultarReservasUseCase.ReservaDetalle
 import com.canchapp.reservas.domain.EstadoReserva;
 import com.canchapp.reservas.domain.MetodoPago;
 import com.canchapp.reservas.domain.Reserva;
+import com.canchapp.reservas.domain.PaginaReservas;
+import com.canchapp.reservas.domain.ReservaInvalidaException;
 import com.canchapp.reservas.domain.ReservaNoEncontradaException;
 import com.canchapp.reservas.domain.ReservaRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -29,6 +31,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -114,5 +117,46 @@ class ConsultarReservasUseCaseTest {
         List<ReservaDetalle> enCurso = a(ahora).enCurso(CLIENTE);
 
         assertThat(enCurso).extracting(d -> d.reserva().getId()).containsExactly(10L);
+    }
+
+    @Test
+    @DisplayName("dadas sus reservas vigentes, cuando el cliente pide las próximas, entonces salen las vigentes y la que acaba de vencer pasa al historial (RF-14)")
+    void proximas() {
+        Instant ahora = CREADA.plus(Duration.ofMinutes(20));
+        Reserva vencida = pendiente(9L, CREADA);
+        Reserva vigente = pendiente(10L, CREADA.plus(Duration.ofMinutes(10)));
+        when(reservas.buscarDeCliente(eq(CLIENTE), any())).thenReturn(List.of(vencida, vigente));
+
+        List<ReservaDetalle> proximas = a(ahora).proximas(CLIENTE);
+
+        assertThat(proximas).extracting(d -> d.reserva().getId()).containsExactly(10L);
+        verify(reservas).guardar(any());
+    }
+
+    @Test
+    @DisplayName("dado su historial, cuando el cliente pide una página, entonces recibe esa página con sus datos y si hay más (RF-14)")
+    void historial() {
+        Reserva expirada = pendiente(9L, CREADA).expirar(CREADA.plus(Duration.ofMinutes(15)));
+        when(reservas.buscarPaginaDeCliente(eq(CLIENTE), eq(EstadoReserva.cerrados()), eq(1),
+                eq(ConsultarReservasUseCase.TAMANO_PAGINA))).thenReturn(new PaginaReservas(List.of(expirada), 1, true));
+
+        ConsultarReservasUseCase.PaginaDetalles pagina = a(CREADA).historial(CLIENTE, 1);
+
+        assertThat(pagina.pagina()).isEqualTo(1);
+        assertThat(pagina.hayMas()).isTrue();
+        assertThat(pagina.reservas()).singleElement().satisfies(d -> assertThat(d.cancha()).isEqualTo("Cancha 1"));
+    }
+
+    @Test
+    @DisplayName("dada una página negativa, cuando se pide el historial, entonces se rechaza")
+    void paginaNegativa() {
+        assertThatThrownBy(() -> a(CREADA).historial(CLIENTE, -1)).isInstanceOf(ReservaInvalidaException.class);
+    }
+
+    @Test
+    @DisplayName("dados los estados, cuando se separan, entonces las vigentes y las cerradas no se repiten ni falta ninguna")
+    void estadosSeparados() {
+        assertThat(EstadoReserva.cerrados()).doesNotContainAnyElementsOf(EstadoReserva.activos());
+        assertThat(EstadoReserva.cerrados().size() + EstadoReserva.activos().size()).isEqualTo(EstadoReserva.values().length);
     }
 }

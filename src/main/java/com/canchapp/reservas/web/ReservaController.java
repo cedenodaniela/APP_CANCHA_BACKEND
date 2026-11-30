@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -127,6 +128,35 @@ public class ReservaController {
      *
      * @return 200, vacío si no hay ninguna; 403 si no es cliente
      */
+    /** «Mis reservas» (RF-14): una lista con su página. En «proximas» siempre viene todo en la página 0. */
+    public record MisReservasRespuesta(List<ReservaDetalleRespuesta> reservas, int pagina, boolean hayMas) {
+    }
+
+    /**
+     * Las reservas del cliente (RF-14).
+     *
+     * @param vista  {@code proximas}: las vigentes, de la más cercana a la más lejana;
+     *               {@code historial}: las cerradas, de la más reciente a la más antigua, por páginas
+     * @param pagina solo para el historial; empieza en 0
+     * @return 200; 400 {@code RESERVA_INVALIDA} si la vista no existe o la página es negativa; 403 si no
+     *         es cliente
+     */
+    @GetMapping("/mias")
+    @PreAuthorize("hasRole('CLIENTE')")
+    public MisReservasRespuesta mias(@RequestParam(defaultValue = "proximas") String vista,
+                                     @RequestParam(defaultValue = "0") int pagina, Authentication sesion) {
+        return switch (vista) {
+            case "proximas" -> new MisReservasRespuesta(
+                    consultar.proximas(usuario(sesion)).stream().map(ReservaController::aDetalle).toList(), 0, false);
+            case "historial" -> {
+                ConsultarReservasUseCase.PaginaDetalles parte = consultar.historial(usuario(sesion), pagina);
+                yield new MisReservasRespuesta(parte.reservas().stream().map(ReservaController::aDetalle).toList(),
+                        parte.pagina(), parte.hayMas());
+            }
+            default -> throw ReservaInvalidaException.datos("La vista debe ser «proximas» o «historial».");
+        };
+    }
+
     @GetMapping("/en-curso")
     @PreAuthorize("hasRole('CLIENTE')")
     public List<ReservaDetalleRespuesta> enCurso(Authentication sesion) {

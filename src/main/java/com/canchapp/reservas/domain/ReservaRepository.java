@@ -27,6 +27,20 @@ public interface ReservaRepository {
     /** Reservas del cliente que esperan su comprobante (RF-08), de la que vence antes a la que vence después. */
     List<Reserva> buscarPendientesDeComprobante(Long clienteId);
 
+    /**
+     * Reservas del cliente en alguno de esos estados, de la que empieza antes a la que empieza después
+     * (RF-14: sus próximas reservas).
+     */
+    List<Reserva> buscarDeCliente(Long clienteId, Set<EstadoReserva> estados);
+
+    /**
+     * Una página de las reservas del cliente en alguno de esos estados, de la más reciente a la más
+     * antigua (RF-14: su historial).
+     *
+     * @param pagina empieza en 0
+     */
+    PaginaReservas buscarPaginaDeCliente(Long clienteId, Set<EstadoReserva> estados, int pagina, int tamano);
+
     /** Reservas cuyo comprobante espera al administrador (RF-09). */
     List<Reserva> buscarEnVerificacion();
 

@@ -2,6 +2,7 @@ package com.canchapp.reservas.infrastructure;
 
 import com.canchapp.reservas.domain.EstadoReserva;
 import com.canchapp.reservas.domain.HorarioOcupadoException;
+import com.canchapp.reservas.domain.PaginaReservas;
 import com.canchapp.reservas.domain.Reserva;
 import com.canchapp.reservas.domain.ReservaRepository;
 import com.canchapp.reservas.infrastructure.entity.BloqueReservadoEntity;
@@ -12,6 +13,9 @@ import com.canchapp.shared.infrastructure.ConfiguracionTiempo;
 import com.canchapp.reservas.domain.ReservaModificadaException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Slice;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -81,6 +85,21 @@ public class ReservaJpaAdapter implements ReservaRepository {
     public List<Reserva> buscarPendientesDeComprobante(Long clienteId) {
         return reservas.findByClienteIdAndEstadoOrderByVenceComprobanteAsc(clienteId, EstadoReserva.PENDIENTE_COMPROBANTE)
                 .stream().map(ReservaJpaAdapter::aDominio).toList();
+    }
+
+    @Override
+    public List<Reserva> buscarDeCliente(Long clienteId, Set<EstadoReserva> estados) {
+        return reservas.findByClienteIdAndEstadoInOrderByFechaAscInicioMinutosAsc(clienteId, estados).stream()
+                .map(ReservaJpaAdapter::aDominio).toList();
+    }
+
+    @Override
+    public PaginaReservas buscarPaginaDeCliente(Long clienteId, Set<EstadoReserva> estados, int pagina, int tamano) {
+        Slice<ReservaEntity> parte = reservas.findByClienteIdAndEstadoIn(clienteId, estados,
+                PageRequest.of(pagina, tamano, Sort.by(Sort.Order.desc("fecha"), Sort.Order.desc("inicioMinutos"),
+                        Sort.Order.desc("id"))));
+        return new PaginaReservas(parte.getContent().stream().map(ReservaJpaAdapter::aDominio).toList(), pagina,
+                parte.hasNext());
     }
 
     @Override
