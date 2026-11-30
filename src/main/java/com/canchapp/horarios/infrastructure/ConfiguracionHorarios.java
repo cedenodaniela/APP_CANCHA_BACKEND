@@ -13,7 +13,6 @@ import com.canchapp.horarios.domain.CanchasDelComplejo;
 import com.canchapp.horarios.domain.HorarioRepository;
 import com.canchapp.horarios.domain.ReservasActivasEnHorario;
 import com.canchapp.horarios.domain.TarifaRepository;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -65,15 +64,5 @@ public class ConfiguracionHorarios {
     @Bean
     public EliminarBloqueoUseCase eliminarBloqueoUseCase(BloqueoRepository bloqueos) {
         return new EliminarBloqueoUseCase(bloqueos);
-    }
-
-    /**
-     * Mientras no exista el módulo {@code reservas} (RF-07), ningún horario tiene reservas activas.
-     * Cuando ese módulo declare su propio {@link ReservasActivasEnHorario}, este deja de usarse.
-     */
-    @Bean
-    @ConditionalOnMissingBean(ReservasActivasEnHorario.class)
-    public ReservasActivasEnHorario sinReservasEnHorarioTodavia() {
-        return (canchaId, fecha, inicio, fin) -> 0;
     }
 }

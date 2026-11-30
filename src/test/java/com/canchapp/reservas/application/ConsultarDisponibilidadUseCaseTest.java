@@ -14,12 +14,12 @@ import com.canchapp.horarios.domain.HoraDelDia;
 import com.canchapp.horarios.domain.HorarioDia;
 import com.canchapp.horarios.domain.HorarioRepository;
 import com.canchapp.horarios.domain.HorarioSemanal;
-import com.canchapp.horarios.domain.ReservasActivasEnHorario;
 import com.canchapp.horarios.domain.Tarifa;
 import com.canchapp.horarios.domain.TarifaRepository;
 import com.canchapp.reservas.application.ConsultarDisponibilidadUseCase.BloqueDisponible;
 import com.canchapp.reservas.application.ConsultarDisponibilidadUseCase.Disponibilidad;
 import com.canchapp.reservas.domain.ReservaInvalidaException;
+import com.canchapp.reservas.domain.ReservaRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -34,11 +34,11 @@ import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -53,7 +53,7 @@ class ConsultarDisponibilidadUseCaseTest {
     private HorarioRepository horarios;
     private TarifaRepository tarifas;
     private BloqueoRepository bloqueos;
-    private ReservasActivasEnHorario reservas;
+    private ReservaRepository reservas;
     private CanchaRepository canchas;
     private ConfiguracionRepository configuracion;
 
@@ -62,7 +62,7 @@ class ConsultarDisponibilidadUseCaseTest {
         horarios = mock(HorarioRepository.class);
         tarifas = mock(TarifaRepository.class);
         bloqueos = mock(BloqueoRepository.class);
-        reservas = mock(ReservasActivasEnHorario.class);
+        reservas = mock(ReservaRepository.class);
         canchas = mock(CanchaRepository.class);
         configuracion = mock(ConfiguracionRepository.class);
         when(configuracion.obtener()).thenReturn(new ConfiguracionComplejo(
@@ -72,7 +72,7 @@ class ConsultarDisponibilidadUseCaseTest {
         when(horarios.obtener()).thenReturn(semana(true));
         when(tarifas.findAll()).thenReturn(List.of(tarifa("10:00", "18:00", "20"), tarifa("18:00", "24:00", "25")));
         when(bloqueos.findDesde(any())).thenReturn(List.of());
-        when(reservas.contar(any(), any(), any(), any())).thenReturn(0);
+        when(reservas.minutosOcupados(any(), any())).thenReturn(Set.of());
         when(canchas.findById(1L)).thenReturn(Optional.of(cancha(1L, "Cancha 1", true)));
     }
 
@@ -169,8 +169,7 @@ class ConsultarDisponibilidadUseCaseTest {
     @Test
     @DisplayName("dada una reserva activa de 18:00 a 19:00, cuando se consulta, entonces esos bloques salen ocupados (RN-04)")
     void consultaConReservaActiva() {
-        when(reservas.contar(eq(1L), eq(HOY), eq(HoraDelDia.de("18:00", "la hora")), any())).thenReturn(1);
-        when(reservas.contar(eq(1L), eq(HOY), eq(HoraDelDia.de("18:30", "la hora")), any())).thenReturn(1);
+        when(reservas.minutosOcupados(1L, HOY)).thenReturn(Set.of(18 * 60, 18 * 60 + 30));
 
         List<BloqueDisponible> bloques = bloquesDeLaPrimera(consultar(1L, HOY));
 

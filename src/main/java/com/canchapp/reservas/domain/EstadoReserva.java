@@ -32,4 +32,9 @@ public enum EstadoReserva {
     public boolean bloqueaHorario() {
         return ACTIVOS.contains(this);
     }
+
+    /** Los estados que ocupan el horario, para las consultas de los adaptadores. */
+    public static Set<EstadoReserva> activos() {
+        return EnumSet.copyOf(ACTIVOS);
+    }
 }

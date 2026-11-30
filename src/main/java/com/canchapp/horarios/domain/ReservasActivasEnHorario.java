@@ -5,8 +5,7 @@ import java.time.LocalDate;
 /**
  * Puerto para saber cuántas reservas activas caen en un rango antes de bloquearlo (RF-05).
  * <p>
- * Lo implementa el módulo {@code reservas}. Hasta que exista (RF-07, iteración 2) se usa una
- * implementación que responde 0.
+ * Lo implementa el módulo {@code reservas} (RF-07) con sus reservas activas.
  */
 public interface ReservasActivasEnHorario {
 

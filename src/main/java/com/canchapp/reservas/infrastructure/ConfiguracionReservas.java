@@ -4,9 +4,10 @@ import com.canchapp.canchas.domain.CanchaRepository;
 import com.canchapp.configuracion.domain.ConfiguracionRepository;
 import com.canchapp.horarios.domain.BloqueoRepository;
 import com.canchapp.horarios.domain.HorarioRepository;
-import com.canchapp.horarios.domain.ReservasActivasEnHorario;
 import com.canchapp.horarios.domain.TarifaRepository;
 import com.canchapp.reservas.application.ConsultarDisponibilidadUseCase;
+import com.canchapp.reservas.application.ReservarCanchaUseCase;
+import com.canchapp.reservas.domain.ReservaRepository;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -23,11 +24,18 @@ public class ConfiguracionReservas {
     public ConsultarDisponibilidadUseCase consultarDisponibilidadUseCase(HorarioRepository horarios,
                                                                            TarifaRepository tarifas,
                                                                            BloqueoRepository bloqueos,
-                                                                           ReservasActivasEnHorario reservas,
+                                                                           ReservaRepository reservas,
                                                                            CanchaRepository canchas,
                                                                            ConfiguracionRepository configuracion,
                                                                            Clock reloj) {
         return new ConsultarDisponibilidadUseCase(horarios, tarifas, bloqueos, reservas, canchas, configuracion,
                 reloj);
+    }
+
+    @Bean
+    public ReservarCanchaUseCase reservarCanchaUseCase(ConsultarDisponibilidadUseCase disponibilidad,
+                                                       ReservaRepository reservas,
+                                                       ConfiguracionRepository configuracion, Clock reloj) {
+        return new ReservarCanchaUseCase(disponibilidad, reservas, configuracion, reloj);
     }
 }
