@@ -2,6 +2,7 @@ package com.canchapp.reservas.infrastructure;
 
 import com.canchapp.reservas.domain.EstadoReserva;
 import com.canchapp.reservas.domain.HorarioOcupadoException;
+import com.canchapp.reservas.domain.MetodoPago;
 import com.canchapp.reservas.domain.PaginaReservas;
 import com.canchapp.reservas.domain.Reserva;
 import com.canchapp.reservas.domain.ReservaRepository;
@@ -136,6 +137,18 @@ public class ReservaJpaAdapter implements ReservaRepository {
                 ? bloques.contarReservasEnRangoDelComplejo(fecha, minutoInicio, minutoFin)
                 : bloques.contarReservasEnRango(canchaId, fecha, minutoInicio, minutoFin);
         return Math.toIntExact(total);
+    }
+
+    @Override
+    public int contarEfectivoPorPagar(Long clienteId) {
+        return Math.toIntExact(reservas.countByClienteIdAndMetodoPagoAndEstado(clienteId, MetodoPago.EFECTIVO,
+                EstadoReserva.CONFIRMADA));
+    }
+
+    @Override
+    public int contarInasistencias(Long clienteId) {
+        return Math.toIntExact(reservas.countByClienteIdAndMetodoPagoAndEstado(clienteId, MetodoPago.EFECTIVO,
+                EstadoReserva.NO_ASISTIO));
     }
 
     @Override

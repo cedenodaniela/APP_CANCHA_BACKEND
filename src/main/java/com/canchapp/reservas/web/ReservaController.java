@@ -53,14 +53,17 @@ public class ReservaController {
      * @param fecha   «AAAA-MM-DD»
      * @param bloques el inicio de cada bloque de 30 minutos («17:30»), seguidos y al menos 2 (RN-01)
      */
-    public record ReservaSolicitud(Long canchaId, String fecha, List<String> bloques) {
+    public record ReservaSolicitud(Long canchaId, String fecha, List<String> bloques, MetodoPago metodoPago) {
+    }
+
+    /** Un método de pago y si el cliente puede usarlo ahora; si no, el motivo para mostrarle (RF-10). */
+    public record OpcionPagoRespuesta(MetodoPago metodo, boolean disponible, String motivo) {
     }
 
     /** El total y el plazo para el comprobante, calculados por el backend. */
     public record CotizacionRespuesta(Long canchaId, String cancha, LocalDate fecha, String inicio, String fin,
-                                      MetodoPago metodoPago,
                                       @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal total,
-                                      int minutosParaComprobante) {
+                                      int minutosParaComprobante, List<OpcionPagoRespuesta> metodosPago) {
     }
 
     /** La reserva creada. {@code venceComprobanteEn} es el instante límite para subir el comprobante (RN-05). */
@@ -100,10 +103,12 @@ public class ReservaController {
      */
     @PostMapping("/cotizacion")
     @PreAuthorize("hasRole('CLIENTE')")
-    public CotizacionRespuesta cotizar(@RequestBody ReservaSolicitud solicitud) {
-        Cotizacion c = reservar.cotizar(solicitud.canchaId(), leerFecha(solicitud.fecha()), solicitud.bloques());
+    public CotizacionRespuesta cotizar(@RequestBody ReservaSolicitud solicitud, Authentication sesion) {
+        Cotizacion c = reservar.cotizar(usuario(sesion), solicitud.canchaId(), leerFecha(solicitud.fecha()),
+                solicitud.bloques());
         return new CotizacionRespuesta(c.canchaId(), c.cancha(), c.fecha(), texto(c.minutoInicio()),
-                texto(c.minutoFin()), MetodoPago.TRANSFERENCIA, c.total(), c.minutosParaComprobante());
+                texto(c.minutoFin()), c.total(), c.minutosParaComprobante(),
+                c.metodosPago().stream().map(o -> new OpcionPagoRespuesta(o.metodo(), o.disponible(), o.motivo())).toList());
     }
 
     /**
@@ -116,7 +121,7 @@ public class ReservaController {
     @PreAuthorize("hasRole('CLIENTE')")
     public ReservaRespuesta reservar(@RequestBody ReservaSolicitud solicitud, Authentication sesion) {
         ReservaCreada creada = reservar.reservar(usuario(sesion), solicitud.canchaId(),
-                leerFecha(solicitud.fecha()), solicitud.bloques());
+                leerFecha(solicitud.fecha()), solicitud.bloques(), solicitud.metodoPago());
         Reserva r = creada.reserva();
         return new ReservaRespuesta(r.getId(), r.getCanchaId(), creada.cancha(), r.getFecha(), texto(r.getMinutoInicio()),
                 texto(r.getMinutoFin()), r.getEstado(), r.getMetodoPago(), r.getTotal(), r.getVenceComprobanteEn());

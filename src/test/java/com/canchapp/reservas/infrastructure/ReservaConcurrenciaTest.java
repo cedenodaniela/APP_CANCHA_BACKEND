@@ -4,6 +4,7 @@ import com.canchapp.canchas.domain.ReservasActivasDeCancha;
 import com.canchapp.notificaciones.domain.Aviso;
 import com.canchapp.notificaciones.domain.Notificador;
 import com.canchapp.notificaciones.domain.TipoAviso;
+import com.canchapp.pagos.application.CobrarEfectivoUseCase;
 import com.canchapp.pagos.application.VerificarComprobanteUseCase;
 import com.canchapp.reservas.application.ConsultarReservasUseCase;
 import com.canchapp.reservas.application.ExpirarReservasUseCase;
@@ -83,6 +84,8 @@ class ReservaConcurrenciaTest {
     private ExpirarReservasUseCase expirar;
     @Autowired
     private ConsultarReservasUseCase consultarReservas;
+    @Autowired
+    private CobrarEfectivoUseCase cobrarEfectivo;
     @Autowired
     private Notificador notificador;
     @Autowired
@@ -245,5 +248,23 @@ class ReservaConcurrenciaTest {
         assertThat(segunda.hayMas()).isFalse();
         assertThat(consultarReservas.proximas(luis)).hasSize(1);
         assertThat(consultarReservas.historial(luis, 0).reservas()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("dada una reserva en efectivo por pagar, cuando reserva otra en efectivo, entonces no puede; tras una inasistencia queda limitado a transferencia (RN-07, RN-08)")
+    void efectivo() {
+        Long ana = clientes.get(0);
+        Reserva primera = reservar.reservar(ana, CANCHA, manana, List.of("16:00", "16:30"), MetodoPago.EFECTIVO).reserva();
+        assertThat(primera.getEstado()).isEqualTo(EstadoReserva.CONFIRMADA);
+
+        assertThatThrownBy(() -> reservar.reservar(ana, CANCHA, manana, List.of("17:00", "17:30"), MetodoPago.EFECTIVO))
+                .hasFieldOrPropertyWithValue("codigo", "EFECTIVO_NO_DISPONIBLE");
+
+        cobrarEfectivo.marcarInasistencia(primera.getId());
+        // Ya no tiene una por pagar, pero la inasistencia la limita (la política inicial de V3 limita).
+        assertThatThrownBy(() -> reservar.reservar(ana, CANCHA, manana, List.of("17:00", "17:30"), MetodoPago.EFECTIVO))
+                .hasMessage("Por una inasistencia anterior, solo puedes reservar pagando por transferencia.");
+        assertThat(reservar.reservar(ana, CANCHA, manana, List.of("17:00", "17:30"), MetodoPago.TRANSFERENCIA)
+                .reserva().getEstado()).isEqualTo(EstadoReserva.PENDIENTE_COMPROBANTE);
     }
 }

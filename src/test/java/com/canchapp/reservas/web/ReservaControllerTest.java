@@ -7,6 +7,7 @@ import com.canchapp.reservas.application.ConsultarReservasUseCase.ReservaDetalle
 import com.canchapp.reservas.application.ReservarCanchaUseCase;
 import com.canchapp.reservas.domain.ReservaNoEncontradaException;
 import com.canchapp.reservas.application.ReservarCanchaUseCase.Cotizacion;
+import com.canchapp.reservas.application.ReservarCanchaUseCase.OpcionPago;
 import com.canchapp.reservas.application.ReservarCanchaUseCase.ReservaCreada;
 import com.canchapp.reservas.domain.EstadoReserva;
 import com.canchapp.reservas.domain.HorarioOcupadoException;
@@ -77,10 +78,12 @@ class ReservaControllerTest {
     }
 
     @Test
-    @DisplayName("dado un cliente, cuando cotiza, entonces recibe el total que calcula el backend y el plazo para el comprobante")
+    @DisplayName("dado un cliente, cuando cotiza, entonces recibe el total, el plazo para el comprobante y los métodos de pago que puede usar (RF-10)")
     void cotiza() throws Exception {
-        when(reservar.cotizar(1L, FECHA, List.of("17:30", "18:00")))
-                .thenReturn(new Cotizacion(1L, "Cancha 1", FECHA, 1050, 1110, new BigDecimal("22.50"), 15));
+        when(reservar.cotizar(7L, 1L, FECHA, List.of("17:30", "18:00")))
+                .thenReturn(new Cotizacion(1L, "Cancha 1", FECHA, 1050, 1110, new BigDecimal("22.50"), 15, List.of(
+                        new OpcionPago(MetodoPago.TRANSFERENCIA, true, null),
+                        new OpcionPago(MetodoPago.EFECTIVO, false, "Ya tienes una reserva en efectivo por pagar."))));
 
         mvc.perform(post("/api/v1/reservas/cotizacion").with(cliente())
                         .contentType(MediaType.APPLICATION_JSON).content(CUERPO))
@@ -88,9 +91,13 @@ class ReservaControllerTest {
                 .andExpect(jsonPath("$.cancha").value("Cancha 1"))
                 .andExpect(jsonPath("$.inicio").value("17:30"))
                 .andExpect(jsonPath("$.fin").value("18:30"))
-                .andExpect(jsonPath("$.metodoPago").value("TRANSFERENCIA"))
                 .andExpect(jsonPath("$.total").value("22.50"))
-                .andExpect(jsonPath("$.minutosParaComprobante").value(15));
+                .andExpect(jsonPath("$.minutosParaComprobante").value(15))
+                .andExpect(jsonPath("$.metodosPago[0].metodo").value("TRANSFERENCIA"))
+                .andExpect(jsonPath("$.metodosPago[0].disponible").value(true))
+                .andExpect(jsonPath("$.metodosPago[1].metodo").value("EFECTIVO"))
+                .andExpect(jsonPath("$.metodosPago[1].disponible").value(false))
+                .andExpect(jsonPath("$.metodosPago[1].motivo").value("Ya tienes una reserva en efectivo por pagar."));
     }
 
     @Test
@@ -100,7 +107,7 @@ class ReservaControllerTest {
         Reserva creada = Reserva.reconstituir(99L, 7L, 1L, FECHA, 1050, 1110, MetodoPago.TRANSFERENCIA,
                 new BigDecimal("22.50"), EstadoReserva.PENDIENTE_COMPROBANTE, Instant.parse("2026-11-28T15:00:00Z"),
                 vence, null);
-        when(reservar.reservar(eq(7L), eq(1L), eq(FECHA), any())).thenReturn(new ReservaCreada(creada, "Cancha 1"));
+        when(reservar.reservar(eq(7L), eq(1L), eq(FECHA), any(), any())).thenReturn(new ReservaCreada(creada, "Cancha 1"));
 
         mvc.perform(post("/api/v1/reservas").with(cliente()).contentType(MediaType.APPLICATION_JSON).content(CUERPO))
                 .andExpect(status().isCreated())
@@ -115,7 +122,7 @@ class ReservaControllerTest {
     @Test
     @DisplayName("dado un horario que otro cliente acaba de tomar, cuando reserva, entonces recibe 409 HORARIO_OCUPADO (RN-04)")
     void horarioOcupado() throws Exception {
-        when(reservar.reservar(eq(7L), eq(1L), eq(FECHA), any())).thenThrow(new HorarioOcupadoException());
+        when(reservar.reservar(eq(7L), eq(1L), eq(FECHA), any(), any())).thenThrow(new HorarioOcupadoException());
 
         mvc.perform(post("/api/v1/reservas").with(cliente()).contentType(MediaType.APPLICATION_JSON).content(CUERPO))
                 .andExpect(status().isConflict())
