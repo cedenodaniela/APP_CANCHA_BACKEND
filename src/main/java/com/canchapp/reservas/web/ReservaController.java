@@ -1,6 +1,10 @@
 package com.canchapp.reservas.web;
 
+import com.canchapp.configuracion.domain.Complejo;
+import com.canchapp.configuracion.domain.TipoCuenta;
 import com.canchapp.horarios.domain.HoraDelDia;
+import com.canchapp.reservas.application.ConsultarReservasUseCase;
+import com.canchapp.reservas.application.ConsultarReservasUseCase.ReservaDetalle;
 import com.canchapp.reservas.application.ReservarCanchaUseCase;
 import com.canchapp.reservas.application.ReservarCanchaUseCase.Cotizacion;
 import com.canchapp.reservas.application.ReservarCanchaUseCase.ReservaCreada;
@@ -11,8 +15,9 @@ import com.canchapp.reservas.domain.ReservaInvalidaException;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -26,16 +31,20 @@ import java.time.format.DateTimeParseException;
 import java.util.List;
 
 /**
- * Reservas del cliente (RF-07).
+ * Reservas del cliente (RF-07, RF-08).
  * <p>
  * {@code POST /reservas/cotizacion} devuelve el total sin guardar nada, para la pantalla de
  * confirmación; {@code POST /reservas} crea la reserva y bloquea el horario. Solo el cliente
  * reserva: su id sale del token, nunca del cuerpo.
+ * <p>
+ * {@code GET /reservas/{id}} devuelve una reserva con los datos para pagarla por transferencia, y
+ * {@code GET /reservas/en-curso} las que esperan comprobante, para volver a ellas (RF-08).
  */
 @RestController
 @RequestMapping("/api/v1/reservas")
-@PreAuthorize("hasRole('CLIENTE')")
 public class ReservaController {
+
+    private static final String ROL_ADMINISTRADOR = "ROLE_ADMINISTRADOR";
 
     /**
      * Lo que el cliente quiere reservar.
@@ -60,10 +69,27 @@ public class ReservaController {
                                    Instant venceComprobanteEn) {
     }
 
-    private final ReservarCanchaUseCase reservar;
+    /** Datos de la cuenta del complejo para la transferencia (RF-03). */
+    public record DatosBancarios(String banco, TipoCuenta tipoCuenta, String numeroCuenta, String titular) {
+    }
 
-    public ReservaController(ReservarCanchaUseCase reservar) {
+    /**
+     * Una reserva con lo que la pantalla de pago necesita. {@code venceComprobanteEn} es el límite para
+     * subir el comprobante; el contador de la app sale de ahí (RN-05).
+     */
+    public record ReservaDetalleRespuesta(Long id, Long canchaId, String cancha, LocalDate fecha, String inicio,
+                                          String fin, EstadoReserva estado, MetodoPago metodoPago,
+                                          @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal total,
+                                          Instant venceComprobanteEn, String motivoRechazo,
+                                          DatosBancarios datosBancarios) {
+    }
+
+    private final ReservarCanchaUseCase reservar;
+    private final ConsultarReservasUseCase consultar;
+
+    public ReservaController(ReservarCanchaUseCase reservar, ConsultarReservasUseCase consultar) {
         this.reservar = reservar;
+        this.consultar = consultar;
     }
 
     /**
@@ -72,6 +98,7 @@ public class ReservaController {
      *         si alguno ya está reservado o bloqueado; 403 si no es cliente
      */
     @PostMapping("/cotizacion")
+    @PreAuthorize("hasRole('CLIENTE')")
     public CotizacionRespuesta cotizar(@RequestBody ReservaSolicitud solicitud) {
         Cotizacion c = reservar.cotizar(solicitud.canchaId(), leerFecha(solicitud.fecha()), solicitud.bloques());
         return new CotizacionRespuesta(c.canchaId(), c.cancha(), c.fecha(), texto(c.minutoInicio()),
@@ -85,12 +112,52 @@ public class ReservaController {
      */
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public ReservaRespuesta reservar(@RequestBody ReservaSolicitud solicitud, @AuthenticationPrincipal Jwt jwt) {
-        ReservaCreada creada = reservar.reservar(Long.valueOf(jwt.getSubject()), solicitud.canchaId(),
+    @PreAuthorize("hasRole('CLIENTE')")
+    public ReservaRespuesta reservar(@RequestBody ReservaSolicitud solicitud, Authentication sesion) {
+        ReservaCreada creada = reservar.reservar(usuario(sesion), solicitud.canchaId(),
                 leerFecha(solicitud.fecha()), solicitud.bloques());
         Reserva r = creada.reserva();
         return new ReservaRespuesta(r.getId(), r.getCanchaId(), creada.cancha(), r.getFecha(), texto(r.getMinutoInicio()),
                 texto(r.getMinutoFin()), r.getEstado(), r.getMetodoPago(), r.getTotal(), r.getVenceComprobanteEn());
+    }
+
+    /**
+     * Las reservas del cliente que esperan su comprobante, de la que vence antes a la que vence
+     * después. Las que vencieron se expiran al consultarlas (RN-05).
+     *
+     * @return 200, vacío si no hay ninguna; 403 si no es cliente
+     */
+    @GetMapping("/en-curso")
+    @PreAuthorize("hasRole('CLIENTE')")
+    public List<ReservaDetalleRespuesta> enCurso(Authentication sesion) {
+        return consultar.enCurso(usuario(sesion)).stream().map(ReservaController::aDetalle).toList();
+    }
+
+    /**
+     * @return 200 con la reserva y los datos bancarios; 404 {@code RESERVA_NO_ENCONTRADA} si no existe
+     *         o, para un cliente, si es de otro
+     */
+    @GetMapping("/{id}")
+    public ReservaDetalleRespuesta detalle(@PathVariable Long id, Authentication sesion) {
+        return aDetalle(consultar.detalle(id, usuario(sesion), esAdministrador(sesion)));
+    }
+
+    private static ReservaDetalleRespuesta aDetalle(ReservaDetalle d) {
+        Reserva r = d.reserva();
+        Complejo c = d.complejo();
+        return new ReservaDetalleRespuesta(r.getId(), r.getCanchaId(), d.cancha(), r.getFecha(),
+                texto(r.getMinutoInicio()), texto(r.getMinutoFin()), r.getEstado(), r.getMetodoPago(), r.getTotal(),
+                r.getVenceComprobanteEn(), r.getMotivoRechazo(),
+                new DatosBancarios(c.banco(), c.tipoCuenta(), c.numeroCuenta(), c.titularCuenta()));
+    }
+
+    /** El id del usuario es el {@code sub} del JWT. */
+    private static Long usuario(Authentication sesion) {
+        return Long.valueOf(sesion.getName());
+    }
+
+    private static boolean esAdministrador(Authentication sesion) {
+        return sesion.getAuthorities().stream().anyMatch(a -> ROL_ADMINISTRADOR.equals(a.getAuthority()));
     }
 
     private static LocalDate leerFecha(String fecha) {

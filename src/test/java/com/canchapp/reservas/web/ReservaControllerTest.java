@@ -1,6 +1,11 @@
 package com.canchapp.reservas.web;
 
+import com.canchapp.configuracion.domain.Complejo;
+import com.canchapp.configuracion.domain.TipoCuenta;
+import com.canchapp.reservas.application.ConsultarReservasUseCase;
+import com.canchapp.reservas.application.ConsultarReservasUseCase.ReservaDetalle;
 import com.canchapp.reservas.application.ReservarCanchaUseCase;
+import com.canchapp.reservas.domain.ReservaNoEncontradaException;
 import com.canchapp.reservas.application.ReservarCanchaUseCase.Cotizacion;
 import com.canchapp.reservas.application.ReservarCanchaUseCase.ReservaCreada;
 import com.canchapp.reservas.domain.EstadoReserva;
@@ -30,6 +35,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -49,6 +55,18 @@ class ReservaControllerTest {
 
     @MockBean
     private ReservarCanchaUseCase reservar;
+
+    @MockBean
+    private ConsultarReservasUseCase consultar;
+
+    private static final Complejo COMPLEJO = new Complejo("Complejo Deportivo Calceta", "Calceta", "0969908865",
+            "Banco Pichincha", TipoCuenta.AHORROS, "2201234567", "Complejo Deportivo Calceta");
+
+    private static Reserva pendiente() {
+        return Reserva.reconstituir(99L, 7L, 1L, FECHA, 1050, 1110, MetodoPago.TRANSFERENCIA, new BigDecimal("22.50"),
+                EstadoReserva.PENDIENTE_COMPROBANTE, Instant.parse("2026-11-28T15:00:00Z"),
+                Instant.parse("2026-11-28T15:15:00Z"), null);
+    }
 
     private static RequestPostProcessor cliente() {
         return jwt().jwt(j -> j.subject("7")).authorities(new SimpleGrantedAuthority("ROLE_CLIENTE"));
@@ -123,6 +141,46 @@ class ReservaControllerTest {
                         .content(CUERPO))
                 .andExpect(status().isForbidden());
         verifyNoInteractions(reservar);
+    }
+
+    @Test
+    @DisplayName("dado el dueño, cuando consulta su reserva, entonces recibe la hora límite y los datos bancarios (RF-08)")
+    void detalle() throws Exception {
+        when(consultar.detalle(99L, 7L, false)).thenReturn(new ReservaDetalle(pendiente(), "Cancha 1", COMPLEJO));
+
+        mvc.perform(get("/api/v1/reservas/99").with(cliente()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cancha").value("Cancha 1"))
+                .andExpect(jsonPath("$.estado").value("PENDIENTE_COMPROBANTE"))
+                .andExpect(jsonPath("$.total").value("22.50"))
+                .andExpect(jsonPath("$.venceComprobanteEn").value("2026-11-28T15:15:00Z"))
+                .andExpect(jsonPath("$.datosBancarios.banco").value("Banco Pichincha"))
+                .andExpect(jsonPath("$.datosBancarios.tipoCuenta").value("AHORROS"))
+                .andExpect(jsonPath("$.datosBancarios.numeroCuenta").value("2201234567"))
+                .andExpect(jsonPath("$.datosBancarios.titular").value("Complejo Deportivo Calceta"));
+    }
+
+    @Test
+    @DisplayName("dado un administrador, cuando consulta una reserva, entonces la ve; dado otro cliente, recibe 404")
+    void detalleSegunRol() throws Exception {
+        when(consultar.detalle(99L, 1L, true)).thenReturn(new ReservaDetalle(pendiente(), "Cancha 1", COMPLEJO));
+        when(consultar.detalle(99L, 7L, false)).thenThrow(new ReservaNoEncontradaException());
+
+        mvc.perform(get("/api/v1/reservas/99").with(administrador())).andExpect(status().isOk());
+        mvc.perform(get("/api/v1/reservas/99").with(cliente()))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.codigo").value("RESERVA_NO_ENCONTRADA"));
+    }
+
+    @Test
+    @DisplayName("dado un cliente con una reserva pendiente, cuando pide las reservas en curso, entonces la recibe (RF-08)")
+    void enCurso() throws Exception {
+        when(consultar.enCurso(7L)).thenReturn(List.of(new ReservaDetalle(pendiente(), "Cancha 1", COMPLEJO)));
+
+        mvc.perform(get("/api/v1/reservas/en-curso").with(cliente()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(99));
+        mvc.perform(get("/api/v1/reservas/en-curso").with(administrador())).andExpect(status().isForbidden());
     }
 
     @Test

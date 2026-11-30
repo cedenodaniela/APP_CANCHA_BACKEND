@@ -70,6 +70,12 @@ public class ReservaJpaAdapter implements ReservaRepository {
     }
 
     @Override
+    public List<Reserva> buscarPendientesDeComprobante(Long clienteId) {
+        return reservas.findByClienteIdAndEstadoOrderByVenceComprobanteAsc(clienteId, EstadoReserva.PENDIENTE_COMPROBANTE)
+                .stream().map(ReservaJpaAdapter::aDominio).toList();
+    }
+
+    @Override
     public Set<Integer> minutosOcupados(Long canchaId, LocalDate fecha) {
         return new HashSet<>(bloques.minutosActivos(canchaId, fecha));
     }

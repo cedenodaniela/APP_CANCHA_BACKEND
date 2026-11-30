@@ -6,6 +6,7 @@ import com.canchapp.horarios.domain.BloqueoRepository;
 import com.canchapp.horarios.domain.HorarioRepository;
 import com.canchapp.horarios.domain.TarifaRepository;
 import com.canchapp.reservas.application.ConsultarDisponibilidadUseCase;
+import com.canchapp.reservas.application.ConsultarReservasUseCase;
 import com.canchapp.reservas.application.ReservarCanchaUseCase;
 import com.canchapp.reservas.domain.ReservaRepository;
 import org.springframework.context.annotation.Bean;
@@ -37,5 +38,11 @@ public class ConfiguracionReservas {
                                                        ReservaRepository reservas,
                                                        ConfiguracionRepository configuracion, Clock reloj) {
         return new ReservarCanchaUseCase(disponibilidad, reservas, configuracion, reloj);
+    }
+
+    @Bean
+    public ConsultarReservasUseCase consultarReservasUseCase(ReservaRepository reservas, CanchaRepository canchas,
+                                                             ConfiguracionRepository configuracion, Clock reloj) {
+        return new ConsultarReservasUseCase(reservas, canchas, configuracion, reloj);
     }
 }
