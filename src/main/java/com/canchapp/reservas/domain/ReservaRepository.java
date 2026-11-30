@@ -26,6 +26,9 @@ public interface ReservaRepository {
     /** Reservas del cliente que esperan su comprobante (RF-08), de la que vence antes a la que vence después. */
     List<Reserva> buscarPendientesDeComprobante(Long clienteId);
 
+    /** Reservas cuyo comprobante espera al administrador (RF-09). */
+    List<Reserva> buscarEnVerificacion();
+
     /** Minuto de inicio de cada bloque ocupado por una reserva activa de esa cancha y fecha. */
     Set<Integer> minutosOcupados(Long canchaId, LocalDate fecha);
 

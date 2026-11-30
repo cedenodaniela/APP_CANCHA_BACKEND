@@ -29,6 +29,8 @@ public final class Reserva {
     public static final int MINUTOS_BLOQUE = 30;
     /** RN-01: la reserva mínima es de 1 hora (2 bloques). */
     public static final int BLOQUES_MINIMOS = 2;
+    /** Largo máximo del motivo de rechazo (columna {@code motivo_rechazo}). */
+    public static final int MOTIVO_MAXIMO = 300;
 
     private static final ZoneId ZONA = ZoneId.of("America/Guayaquil");
 
@@ -44,10 +46,16 @@ public final class Reserva {
     private final Instant creadaEn;
     private final Instant venceComprobanteEn;
     private final String motivoRechazo;
+    /**
+     * Versión guardada, para el bloqueo optimista: si dos personas cambian la misma reserva a la vez
+     * (dos administradores, o el cliente subiendo el comprobante mientras vence), la segunda no
+     * pisa a la primera. La maneja el adaptador de persistencia.
+     */
+    private final long version;
 
     private Reserva(Long id, Long clienteId, Long canchaId, LocalDate fecha, int minutoInicio, int minutoFin,
                     MetodoPago metodoPago, BigDecimal total, EstadoReserva estado, Instant creadaEn,
-                    Instant venceComprobanteEn, String motivoRechazo) {
+                    Instant venceComprobanteEn, String motivoRechazo, long version) {
         this.id = id;
         this.clienteId = clienteId;
         this.canchaId = canchaId;
@@ -60,6 +68,7 @@ public final class Reserva {
         this.creadaEn = creadaEn;
         this.venceComprobanteEn = venceComprobanteEn;
         this.motivoRechazo = motivoRechazo;
+        this.version = version;
     }
 
     /**
@@ -93,15 +102,24 @@ public final class Reserva {
         };
         Instant vence = metodoPago == MetodoPago.TRANSFERENCIA ? ahora.plus(Duration.ofMinutes(minutosExpiracion)) : null;
         return new Reserva(null, clienteId, canchaId, fecha, minutoInicio, minutoFin, metodoPago,
-                total.setScale(2, RoundingMode.HALF_UP), inicial, ahora, vence, null);
+                total.setScale(2, RoundingMode.HALF_UP), inicial, ahora, vence, null, 0L);
     }
 
-    /** Reconstruye una reserva guardada. Solo lo usan los adaptadores de persistencia. */
+    /** Reconstruye una reserva guardada, con versión 0. Lo usan las pruebas. */
     public static Reserva reconstituir(Long id, Long clienteId, Long canchaId, LocalDate fecha, int minutoInicio,
                                        int minutoFin, MetodoPago metodoPago, BigDecimal total, EstadoReserva estado,
                                        Instant creadaEn, Instant venceComprobanteEn, String motivoRechazo) {
+        return reconstituir(id, clienteId, canchaId, fecha, minutoInicio, minutoFin, metodoPago, total, estado,
+                creadaEn, venceComprobanteEn, motivoRechazo, 0L);
+    }
+
+    /** Reconstruye una reserva guardada con su versión. Solo lo usan los adaptadores de persistencia. */
+    public static Reserva reconstituir(Long id, Long clienteId, Long canchaId, LocalDate fecha, int minutoInicio,
+                                       int minutoFin, MetodoPago metodoPago, BigDecimal total, EstadoReserva estado,
+                                       Instant creadaEn, Instant venceComprobanteEn, String motivoRechazo,
+                                       long version) {
         return new Reserva(id, clienteId, canchaId, fecha, minutoInicio, minutoFin, metodoPago, total, estado,
-                creadaEn, venceComprobanteEn, motivoRechazo);
+                creadaEn, venceComprobanteEn, motivoRechazo, version);
     }
 
     /** RN-01: bloques de 30 minutos, al menos 2, consecutivos dentro del mismo día. */
@@ -158,6 +176,9 @@ public final class Reserva {
         exigir(EstadoReserva.EN_VERIFICACION, "rechazar el comprobante de");
         if (motivo == null || motivo.isBlank()) {
             throw ReservaInvalidaException.datos("Escribe el motivo del rechazo.");
+        }
+        if (motivo.trim().length() > MOTIVO_MAXIMO) {
+            throw ReservaInvalidaException.datos("El motivo del rechazo puede tener hasta " + MOTIVO_MAXIMO + " caracteres.");
         }
         return con(EstadoReserva.RECHAZADA, motivo.trim());
     }
@@ -252,7 +273,7 @@ public final class Reserva {
 
     private Reserva con(EstadoReserva nuevo, String motivo) {
         return new Reserva(id, clienteId, canchaId, fecha, minutoInicio, minutoFin, metodoPago, total, nuevo,
-                creadaEn, venceComprobanteEn, motivo != null ? motivo : motivoRechazo);
+                creadaEn, venceComprobanteEn, motivo != null ? motivo : motivoRechazo, version);
     }
 
     public Long getId() { return id; }
@@ -267,4 +288,5 @@ public final class Reserva {
     public Instant getCreadaEn() { return creadaEn; }
     public Instant getVenceComprobanteEn() { return venceComprobanteEn; }
     public String getMotivoRechazo() { return motivoRechazo; }
+    public long getVersion() { return version; }
 }

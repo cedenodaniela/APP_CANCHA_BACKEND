@@ -13,5 +13,7 @@ public interface ReservaJpa extends JpaRepository<ReservaEntity, Long> {
     long countByCanchaIdAndEstadoInAndFechaGreaterThanEqual(Long canchaId, Collection<EstadoReserva> estados,
                                                             LocalDate desde);
 
+    List<ReservaEntity> findByEstado(EstadoReserva estado);
+
     List<ReservaEntity> findByClienteIdAndEstadoOrderByVenceComprobanteAsc(Long clienteId, EstadoReserva estado);
 }

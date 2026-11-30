@@ -10,6 +10,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -59,6 +60,11 @@ public class ReservaEntity {
     @Column(name = "motivo_rechazo", length = 300)
     private String motivoRechazo;
 
+    /** Bloqueo optimista (V8): un cambio sobre una versión vieja de la reserva se rechaza. */
+    @Version
+    @Column(name = "version", nullable = false)
+    private Long version;
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
     public Long getClienteId() { return clienteId; }
@@ -83,4 +89,6 @@ public class ReservaEntity {
     public void setVenceComprobante(LocalDateTime venceComprobante) { this.venceComprobante = venceComprobante; }
     public String getMotivoRechazo() { return motivoRechazo; }
     public void setMotivoRechazo(String motivoRechazo) { this.motivoRechazo = motivoRechazo; }
+    public Long getVersion() { return version; }
+    public void setVersion(Long version) { this.version = version; }
 }

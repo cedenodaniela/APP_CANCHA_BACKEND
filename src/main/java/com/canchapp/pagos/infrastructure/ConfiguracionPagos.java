@@ -1,11 +1,16 @@
 package com.canchapp.pagos.infrastructure;
 
+import com.canchapp.canchas.domain.CanchaRepository;
+import com.canchapp.notificaciones.domain.Notificador;
+import com.canchapp.pagos.application.ListarComprobantesPendientesUseCase;
 import com.canchapp.pagos.application.ObtenerComprobanteUseCase;
+import com.canchapp.pagos.application.VerificarComprobanteUseCase;
 import com.canchapp.pagos.application.SubirComprobanteUseCase;
 import com.canchapp.pagos.domain.ComprobanteRepository;
 import com.canchapp.reservas.domain.ReservaRepository;
 import com.canchapp.shared.domain.imagenes.AlmacenamientoImagenes;
 import com.canchapp.shared.domain.imagenes.ConvertidorWebp;
+import com.canchapp.usuarios.domain.UsuarioRepository;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -30,5 +35,19 @@ public class ConfiguracionPagos {
                                                                ComprobanteRepository comprobantes,
                                                                AlmacenamientoImagenes almacenamiento) {
         return new ObtenerComprobanteUseCase(reservas, comprobantes, almacenamiento);
+    }
+
+    @Bean
+    public ListarComprobantesPendientesUseCase listarComprobantesPendientesUseCase(ReservaRepository reservas,
+                                                                                   ComprobanteRepository comprobantes,
+                                                                                   UsuarioRepository usuarios,
+                                                                                   CanchaRepository canchas) {
+        return new ListarComprobantesPendientesUseCase(reservas, comprobantes, usuarios, canchas);
+    }
+
+    @Bean
+    public VerificarComprobanteUseCase verificarComprobanteUseCase(ReservaRepository reservas, CanchaRepository canchas,
+                                                                   Notificador notificador, Clock reloj) {
+        return new VerificarComprobanteUseCase(reservas, canchas, notificador, reloj);
     }
 }
