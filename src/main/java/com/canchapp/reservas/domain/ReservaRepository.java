@@ -66,6 +66,12 @@ public interface ReservaRepository {
      */
     int contarActivasEnHorario(Long canchaId, LocalDate fecha, int minutoInicio, int minutoFin);
 
+    /** Reservas del cliente en efectivo que siguen {@code CONFIRMADA}, por pagar en el complejo (RN-07). */
+    int contarEfectivoPorPagar(Long clienteId);
+
+    /** Reservas del cliente en efectivo que terminaron en {@code NO_ASISTIO} (RN-08). */
+    int contarInasistencias(Long clienteId);
+
     /** Reservas activas de una cancha desde una fecha (para desactivarla, RF-04). */
     int contarActivasDeCancha(Long canchaId, LocalDate desde);
 }

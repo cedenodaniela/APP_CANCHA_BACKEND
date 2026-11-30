@@ -220,9 +220,11 @@
           "inicio" : {
             "type" : "string"
           },
-          "metodoPago" : {
-            "enum" : [ "TRANSFERENCIA", "EFECTIVO", "SALDO_FAVOR" ],
-            "type" : "string"
+          "metodosPago" : {
+            "items" : {
+              "$ref" : "#/components/schemas/OpcionPagoRespuesta"
+            },
+            "type" : "array"
           },
           "minutosParaComprobante" : {
             "format" : "int32",
@@ -308,6 +310,19 @@
         },
         "type" : "object"
       },
+      "EfectivoRespuesta" : {
+        "properties" : {
+          "estado" : {
+            "enum" : [ "PENDIENTE_COMPROBANTE", "EN_VERIFICACION", "CONFIRMADA", "PAGADA", "COMPLETADA", "EXPIRADA", "RECHAZADA", "NO_ASISTIO", "CANCELADA" ],
+            "type" : "string"
+          },
+          "reservaId" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
       "HorarioDto" : {
         "properties" : {
           "dias" : {
@@ -359,6 +374,21 @@
               "$ref" : "#/components/schemas/ReservaDetalleRespuesta"
             },
             "type" : "array"
+          }
+        },
+        "type" : "object"
+      },
+      "OpcionPagoRespuesta" : {
+        "properties" : {
+          "disponible" : {
+            "type" : "boolean"
+          },
+          "metodo" : {
+            "enum" : [ "TRANSFERENCIA", "EFECTIVO", "SALDO_FAVOR" ],
+            "type" : "string"
+          },
+          "motivo" : {
+            "type" : "string"
           }
         },
         "type" : "object"
@@ -540,6 +570,10 @@
             "type" : "integer"
           },
           "fecha" : {
+            "type" : "string"
+          },
+          "metodoPago" : {
+            "enum" : [ "TRANSFERENCIA", "EFECTIVO", "SALDO_FAVOR" ],
             "type" : "string"
           }
         },
@@ -1568,6 +1602,60 @@
           }
         },
         "tags" : [ "comprobante-controller" ]
+      }
+    },
+    "/api/v1/reservas/{id}/inasistencia" : {
+      "post" : {
+        "operationId" : "marcarInasistencia",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EfectivoRespuesta"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "efectivo-controller" ]
+      }
+    },
+    "/api/v1/reservas/{id}/pago-efectivo" : {
+      "post" : {
+        "operationId" : "registrarPago",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EfectivoRespuesta"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "efectivo-controller" ]
       }
     },
     "/api/v1/reservas/{id}/rechazar" : {

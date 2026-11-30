@@ -316,6 +316,16 @@ class ProcesosAutomaticosTest {
         }
 
         @Override
+        public int contarEfectivoPorPagar(Long clienteId) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public int contarInasistencias(Long clienteId) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
         public List<Reserva> buscarDeCliente(Long clienteId, Set<EstadoReserva> estados) {
             throw new UnsupportedOperationException();
         }

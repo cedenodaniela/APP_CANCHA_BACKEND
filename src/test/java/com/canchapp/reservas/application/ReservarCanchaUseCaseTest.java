@@ -16,6 +16,7 @@ import com.canchapp.horarios.domain.HorarioSemanal;
 import com.canchapp.horarios.domain.Tarifa;
 import com.canchapp.horarios.domain.TarifaRepository;
 import com.canchapp.reservas.application.ReservarCanchaUseCase.Cotizacion;
+import com.canchapp.reservas.application.ReservarCanchaUseCase.OpcionPago;
 import com.canchapp.reservas.application.ReservarCanchaUseCase.ReservaCreada;
 import com.canchapp.reservas.domain.EstadoReserva;
 import com.canchapp.reservas.domain.HorarioOcupadoException;
@@ -201,5 +202,58 @@ class ReservarCanchaUseCaseTest {
 
     private static HoraDelDia hora(String texto) {
         return HoraDelDia.de(texto, "la hora");
+    }
+
+    @Test
+    @DisplayName("dado un cliente que puede pagar en efectivo, cuando cotiza, entonces se le ofrecen transferencia y efectivo (RF-10)")
+    void cotizaConMetodos() {
+        Cotizacion c = caso.cotizar(CLIENTE, 1L, HOY, List.of("17:30", "18:00"));
+
+        assertThat(c.metodosPago()).containsExactly(
+                new OpcionPago(MetodoPago.TRANSFERENCIA, true, null),
+                new OpcionPago(MetodoPago.EFECTIVO, true, null));
+    }
+
+    @Test
+    @DisplayName("dado un cliente con una reserva en efectivo por pagar, cuando cotiza, entonces el efectivo sale no disponible con su motivo (RN-07)")
+    void efectivoAgotado() {
+        when(reservas.contarEfectivoPorPagar(CLIENTE)).thenReturn(1);
+
+        OpcionPago efectivo = caso.cotizar(CLIENTE, 1L, HOY, List.of("17:30", "18:00")).metodosPago().get(1);
+
+        assertThat(efectivo.disponible()).isFalse();
+        assertThat(efectivo.motivo()).contains("en efectivo por pagar");
+    }
+
+    @Test
+    @DisplayName("dado un cliente que puede, cuando reserva en efectivo, entonces queda CONFIRMADA sin plazo de comprobante (RF-10)")
+    void reservaEnEfectivo() {
+        Reserva r = caso.reservar(CLIENTE, 1L, HOY, List.of("17:30", "18:00"), MetodoPago.EFECTIVO).reserva();
+
+        assertThat(r.getEstado()).isEqualTo(EstadoReserva.CONFIRMADA);
+        assertThat(r.getMetodoPago()).isEqualTo(MetodoPago.EFECTIVO);
+        assertThat(r.getVenceComprobanteEn()).isNull();
+        assertThat(r.getTotal()).isEqualTo(new BigDecimal("22.50"));
+    }
+
+    @Test
+    @DisplayName("dado un cliente con una inasistencia y la política activa, cuando reserva en efectivo, entonces recibe EFECTIVO_NO_DISPONIBLE (RN-08)")
+    void inasistenciaLimita() {
+        when(reservas.contarInasistencias(CLIENTE)).thenReturn(1);
+
+        assertThatThrownBy(() -> caso.reservar(CLIENTE, 1L, HOY, List.of("17:30", "18:00"), MetodoPago.EFECTIVO))
+                .isInstanceOf(ReservaInvalidaException.class)
+                .hasFieldOrPropertyWithValue("codigo", "EFECTIVO_NO_DISPONIBLE");
+        verify(reservas, never()).guardar(any());
+        // Por transferencia sí puede.
+        assertThat(caso.reservar(CLIENTE, 1L, HOY, List.of("17:30", "18:00"), MetodoPago.TRANSFERENCIA).reserva().getEstado())
+                .isEqualTo(EstadoReserva.PENDIENTE_COMPROBANTE);
+    }
+
+    @Test
+    @DisplayName("dado el saldo a favor, cuando se elige para reservar, entonces todavía no está disponible (RF-11)")
+    void saldoTodaviaNo() {
+        assertThatThrownBy(() -> caso.reservar(CLIENTE, 1L, HOY, List.of("17:30", "18:00"), MetodoPago.SALDO_FAVOR))
+                .isInstanceOf(ReservaInvalidaException.class);
     }
 }

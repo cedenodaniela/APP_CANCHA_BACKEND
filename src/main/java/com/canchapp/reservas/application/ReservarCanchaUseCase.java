@@ -1,20 +1,24 @@
 package com.canchapp.reservas.application;
 
 import com.canchapp.configuracion.domain.ConfiguracionRepository;
+import com.canchapp.configuracion.domain.PoliticaReserva;
 import com.canchapp.horarios.domain.HoraDelDia;
 import com.canchapp.reservas.application.ConsultarDisponibilidadUseCase.BloqueDisponible;
 import com.canchapp.reservas.application.ConsultarDisponibilidadUseCase.CanchaDisponible;
 import com.canchapp.reservas.domain.HorarioOcupadoException;
 import com.canchapp.reservas.domain.MetodoPago;
+import com.canchapp.reservas.domain.ReglaEfectivo;
 import com.canchapp.reservas.domain.Reserva;
 import com.canchapp.reservas.domain.ReservaInvalidaException;
 import com.canchapp.reservas.domain.ReservaRepository;
+import com.canchapp.shared.domain.ExcepcionNegocio;
 
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.TreeSet;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -30,19 +34,34 @@ import java.util.stream.Collectors;
  * pueden encontrarlo libre. Por eso la base de datos tiene la última palabra (índice único parcial
  * de V6) y la segunda recibe {@link HorarioOcupadoException} (RN-04).
  * <p>
- * En la iteración 2 solo se paga por transferencia; efectivo y saldo a favor llegan con RF-10 y
- * RF-11.
+ * Se paga por transferencia o en efectivo (RF-10). El efectivo tiene un límite de reservas activas
+ * (RN-07) y se cierra tras una inasistencia si la política lo pide (RN-08); la cotización dice al
+ * cliente qué métodos puede usar y por qué no los otros. El saldo a favor llega con RF-11.
  *
  * @see "RN-01 · bloques de 30 min, mínimo 1 h, consecutivos"
  * @see "RN-03 · tarifa por franja"
  * @see "RN-04 · nunca doble reserva"
  * @see "RN-05 · minutos para subir el comprobante"
+ * @see "RN-07 · máximo de reservas en efectivo"
+ * @see "RN-08 · inasistencia en efectivo"
  */
 public class ReservarCanchaUseCase {
 
-    /** Lo que se va a reservar, con el total que calcula el backend (RN-03). */
+    /**
+     * Lo que se va a reservar, con el total que calcula el backend (RN-03) y los métodos de pago que
+     * puede usar el cliente.
+     */
     public record Cotizacion(Long canchaId, String cancha, LocalDate fecha, int minutoInicio, int minutoFin,
-                             BigDecimal total, int minutosParaComprobante) {
+                             BigDecimal total, int minutosParaComprobante, List<OpcionPago> metodosPago) {
+
+        Cotizacion conMetodos(List<OpcionPago> metodos) {
+            return new Cotizacion(canchaId, cancha, fecha, minutoInicio, minutoFin, total, minutosParaComprobante,
+                    metodos);
+        }
+    }
+
+    /** Un método de pago y si el cliente puede usarlo ahora; si no, el motivo para mostrarle. */
+    public record OpcionPago(MetodoPago metodo, boolean disponible, String motivo) {
     }
 
     /** La reserva creada y el nombre de su cancha, para responder sin otra consulta. */
@@ -104,21 +123,66 @@ public class ReservarCanchaUseCase {
         }
         return new Cotizacion(canchaId, cancha.nombre(), fecha, minutos.first(),
                 minutos.last() + Reserva.MINUTOS_BLOQUE, total,
-                configuracion.obtener().politica().minutosExpiracion());
+                configuracion.obtener().politica().minutosExpiracion(), List.of());
     }
 
     /**
-     * Crea la reserva por transferencia en {@code PENDIENTE_COMPROBANTE}, con
-     * {@code minutosExpiracion} para subir el comprobante (RN-05).
+     * Cotiza para un cliente: además del total, los métodos de pago que puede usar (RF-10).
      *
-     * @throws HorarioOcupadoException si otro cliente tomó alguno de los bloques, aunque haya sido
-     *                                 en el mismo instante (RN-04)
+     * @see #cotizar(Long, LocalDate, List)
+     */
+    public Cotizacion cotizar(Long clienteId, Long canchaId, LocalDate fecha, List<String> bloques) {
+        return cotizar(canchaId, fecha, bloques).conMetodos(metodosPara(clienteId));
+    }
+
+    /**
+     * Transferencia siempre; efectivo según RN-07 y RN-08. El saldo a favor llega con RF-11.
+     */
+    List<OpcionPago> metodosPara(Long clienteId) {
+        PoliticaReserva politica = configuracion.obtener().politica();
+        Optional<String> sinEfectivo = ReglaEfectivo.motivoParaNoPermitir(
+                reservas.contarEfectivoPorPagar(clienteId), politica.maxReservasEfectivo(),
+                reservas.contarInasistencias(clienteId), politica.limitarTrasInasistencia());
+        return List.of(
+                new OpcionPago(MetodoPago.TRANSFERENCIA, true, null),
+                new OpcionPago(MetodoPago.EFECTIVO, sinEfectivo.isEmpty(), sinEfectivo.orElse(null)));
+    }
+
+    /** Reserva por transferencia. @see #reservar(Long, Long, LocalDate, List, MetodoPago) */
+    public ReservaCreada reservar(Long clienteId, Long canchaId, LocalDate fecha, List<String> bloques) {
+        return reservar(clienteId, canchaId, fecha, bloques, MetodoPago.TRANSFERENCIA);
+    }
+
+    /**
+     * Crea la reserva. Por transferencia queda {@code PENDIENTE_COMPROBANTE}, con
+     * {@code minutosExpiracion} para subir el comprobante (RN-05); en efectivo queda
+     * {@code CONFIRMADA} y se paga en el complejo (RF-10).
+     *
+     * @param metodo {@code null} es transferencia
+     * @throws ReservaInvalidaException {@code EFECTIVO_NO_DISPONIBLE} si el cliente no puede pagar en
+     *                                  efectivo (RN-07, RN-08), o si pide saldo a favor (RF-11)
+     * @throws HorarioOcupadoException  si otro cliente tomó alguno de los bloques, aunque haya sido
+     *                                  en el mismo instante (RN-04)
      * @see #cotizar
      */
-    public ReservaCreada reservar(Long clienteId, Long canchaId, LocalDate fecha, List<String> bloques) {
+    public ReservaCreada reservar(Long clienteId, Long canchaId, LocalDate fecha, List<String> bloques,
+                                  MetodoPago metodo) {
+        MetodoPago elegido = metodo == null ? MetodoPago.TRANSFERENCIA : metodo;
+        if (elegido == MetodoPago.SALDO_FAVOR) {
+            throw ReservaInvalidaException.datos("El pago con saldo a favor todavía no está disponible.");
+        }
         Cotizacion cotizacion = cotizar(canchaId, fecha, bloques);
+        if (elegido == MetodoPago.EFECTIVO) {
+            metodosPara(clienteId).stream()
+                    .filter(o -> o.metodo() == MetodoPago.EFECTIVO && !o.disponible())
+                    .findFirst()
+                    .ifPresent(o -> {
+                        throw new ReservaInvalidaException("EFECTIVO_NO_DISPONIBLE", o.motivo(),
+                                ExcepcionNegocio.Tipo.CONFLICTO);
+                    });
+        }
         Reserva nueva = Reserva.nueva(clienteId, canchaId, fecha, cotizacion.minutoInicio(), cotizacion.minutoFin(),
-                MetodoPago.TRANSFERENCIA, cotizacion.total(), reloj.instant(), cotizacion.minutosParaComprobante());
+                elegido, cotizacion.total(), reloj.instant(), cotizacion.minutosParaComprobante());
         return new ReservaCreada(reservas.guardar(nueva), cotizacion.cancha());
     }
 

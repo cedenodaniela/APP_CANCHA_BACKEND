@@ -2,6 +2,7 @@ package com.canchapp.pagos.infrastructure;
 
 import com.canchapp.canchas.domain.CanchaRepository;
 import com.canchapp.notificaciones.domain.Notificador;
+import com.canchapp.pagos.application.CobrarEfectivoUseCase;
 import com.canchapp.pagos.application.ListarComprobantesPendientesUseCase;
 import com.canchapp.pagos.application.ObtenerComprobanteUseCase;
 import com.canchapp.pagos.application.VerificarComprobanteUseCase;
@@ -49,5 +50,10 @@ public class ConfiguracionPagos {
     public VerificarComprobanteUseCase verificarComprobanteUseCase(ReservaRepository reservas, CanchaRepository canchas,
                                                                    Notificador notificador, Clock reloj) {
         return new VerificarComprobanteUseCase(reservas, canchas, notificador, reloj);
+    }
+
+    @Bean
+    public CobrarEfectivoUseCase cobrarEfectivoUseCase(ReservaRepository reservas) {
+        return new CobrarEfectivoUseCase(reservas);
     }
 }

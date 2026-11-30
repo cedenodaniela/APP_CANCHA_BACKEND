@@ -22,7 +22,9 @@ import com.canchapp.horarios.application.ListarTarifasUseCase;
 import com.canchapp.horarios.web.BloqueoController;
 import com.canchapp.horarios.web.HorarioController;
 import com.canchapp.horarios.web.TarifaController;
+import com.canchapp.pagos.application.CobrarEfectivoUseCase;
 import com.canchapp.pagos.application.ListarComprobantesPendientesUseCase;
+import com.canchapp.pagos.web.EfectivoController;
 import com.canchapp.pagos.application.VerificarComprobanteUseCase;
 import com.canchapp.pagos.web.VerificacionController;
 import com.canchapp.reservas.application.ConsultarAgendaUseCase;
@@ -60,7 +62,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 @WebMvcTest(controllers = {ConfiguracionController.class, CanchaController.class, HorarioController.class,
         TarifaController.class, BloqueoController.class, VerificacionController.class,
-        AgendaController.class})
+        AgendaController.class, EfectivoController.class})
 @Import(ConfiguracionSeguridad.class)
 @TestPropertySource(properties = "canchapp.seguridad.jwt-secreto=clave-de-prueba-de-al-menos-32-caracteres!!")
 @DisplayName("Permisos de los endpoints del administrador (RNF-02)")
@@ -89,6 +91,7 @@ class PermisosAdministradorTest {
     @MockBean private ListarComprobantesPendientesUseCase listarComprobantesPendientes;
     @MockBean private VerificarComprobanteUseCase verificarComprobante;
     @MockBean private ConsultarAgendaUseCase consultarAgenda;
+    @MockBean private CobrarEfectivoUseCase cobrarEfectivo;
 
     /** Cada endpoint que solo puede usar el administrador. */
     static Stream<String> endpointsDeAdministrador() {
@@ -108,7 +111,9 @@ class PermisosAdministradorTest {
                 "GET /api/v1/comprobantes/pendientes",
                 "POST /api/v1/reservas/1/aprobar",
                 "POST /api/v1/reservas/1/rechazar",
-                "GET /api/v1/agenda");
+                "GET /api/v1/agenda",
+                "POST /api/v1/reservas/1/pago-efectivo",
+                "POST /api/v1/reservas/1/inasistencia");
     }
 
     private static MockHttpServletRequestBuilder solicitud(String endpoint) {
