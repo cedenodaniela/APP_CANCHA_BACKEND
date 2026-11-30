@@ -11,10 +11,13 @@ import com.canchapp.reservas.domain.ReglaEfectivo;
 import com.canchapp.reservas.domain.Reserva;
 import com.canchapp.reservas.domain.ReservaInvalidaException;
 import com.canchapp.reservas.domain.ReservaRepository;
+import com.canchapp.reservas.domain.SaldoDeReservas;
+import com.canchapp.shared.domain.Transacciones;
 import com.canchapp.shared.domain.ExcepcionNegocio;
 
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -36,7 +39,9 @@ import java.util.stream.Collectors;
  * <p>
  * Se paga por transferencia o en efectivo (RF-10). El efectivo tiene un límite de reservas activas
  * (RN-07) y se cierra tras una inasistencia si la política lo pide (RN-08); la cotización dice al
- * cliente qué métodos puede usar y por qué no los otros. El saldo a favor llega con RF-11.
+ * cliente qué métodos puede usar y por qué no los otros. El cliente puede usar su saldo a favor
+ * (RF-11): se descuenta del total y la diferencia se paga con el método elegido; si cubre todo, la
+ * reserva nace pagada. Guardar la reserva y descontar el saldo van en una sola transacción.
  *
  * @see "RN-01 · bloques de 30 min, mínimo 1 h, consecutivos"
  * @see "RN-03 · tarifa por franja"
@@ -52,11 +57,17 @@ public class ReservarCanchaUseCase {
      * puede usar el cliente.
      */
     public record Cotizacion(Long canchaId, String cancha, LocalDate fecha, int minutoInicio, int minutoFin,
-                             BigDecimal total, int minutosParaComprobante, List<OpcionPago> metodosPago) {
+                             BigDecimal total, int minutosParaComprobante, List<OpcionPago> metodosPago,
+                             BigDecimal saldoDisponible, BigDecimal saldoAplicable) {
 
-        Cotizacion conMetodos(List<OpcionPago> metodos) {
+        Cotizacion paraCliente(List<OpcionPago> metodos, BigDecimal saldo) {
             return new Cotizacion(canchaId, cancha, fecha, minutoInicio, minutoFin, total, minutosParaComprobante,
-                    metodos);
+                    metodos, saldo, saldo.min(total));
+        }
+
+        /** Lo que quedaría por pagar si el cliente usa su saldo. */
+        public BigDecimal montoConSaldo() {
+            return total.subtract(saldoAplicable);
         }
     }
 
@@ -71,13 +82,18 @@ public class ReservarCanchaUseCase {
     private final ConsultarDisponibilidadUseCase disponibilidad;
     private final ReservaRepository reservas;
     private final ConfiguracionRepository configuracion;
+    private final SaldoDeReservas saldo;
+    private final Transacciones transacciones;
     private final Clock reloj;
 
     public ReservarCanchaUseCase(ConsultarDisponibilidadUseCase disponibilidad, ReservaRepository reservas,
-                                 ConfiguracionRepository configuracion, Clock reloj) {
+                                 ConfiguracionRepository configuracion, SaldoDeReservas saldo,
+                                 Transacciones transacciones, Clock reloj) {
         this.disponibilidad = disponibilidad;
         this.reservas = reservas;
         this.configuracion = configuracion;
+        this.saldo = saldo;
+        this.transacciones = transacciones;
         this.reloj = reloj;
     }
 
@@ -123,7 +139,8 @@ public class ReservarCanchaUseCase {
         }
         return new Cotizacion(canchaId, cancha.nombre(), fecha, minutos.first(),
                 minutos.last() + Reserva.MINUTOS_BLOQUE, total,
-                configuracion.obtener().politica().minutosExpiracion(), List.of());
+                configuracion.obtener().politica().minutosExpiracion(), List.of(), BigDecimal.ZERO.setScale(2),
+                BigDecimal.ZERO.setScale(2));
     }
 
     /**
@@ -132,7 +149,7 @@ public class ReservarCanchaUseCase {
      * @see #cotizar(Long, LocalDate, List)
      */
     public Cotizacion cotizar(Long clienteId, Long canchaId, LocalDate fecha, List<String> bloques) {
-        return cotizar(canchaId, fecha, bloques).conMetodos(metodosPara(clienteId));
+        return cotizar(canchaId, fecha, bloques).paraCliente(metodosPara(clienteId), saldo.disponible(clienteId));
     }
 
     /**
@@ -167,12 +184,26 @@ public class ReservarCanchaUseCase {
      */
     public ReservaCreada reservar(Long clienteId, Long canchaId, LocalDate fecha, List<String> bloques,
                                   MetodoPago metodo) {
+        return reservar(clienteId, canchaId, fecha, bloques, metodo, false);
+    }
+
+    /**
+     * Crea la reserva usando, si se pide, el saldo a favor (RF-11): se aplica lo que alcance hasta el total.
+     * Si cubre todo, la reserva nace {@code PAGADA}; si no, la diferencia se paga con {@code metodo}.
+     *
+     * @param usarSaldo pedir {@code SALDO_FAVOR} como método también usa el saldo
+     * @throws com.canchapp.reservas.domain.SaldoInsuficienteException si el saldo se usó en otra reserva en
+     *                                                                 ese mismo instante
+     * @see #reservar(Long, Long, LocalDate, List, MetodoPago)
+     */
+    public ReservaCreada reservar(Long clienteId, Long canchaId, LocalDate fecha, List<String> bloques,
+                                  MetodoPago metodo, boolean usarSaldo) {
         MetodoPago elegido = metodo == null ? MetodoPago.TRANSFERENCIA : metodo;
-        if (elegido == MetodoPago.SALDO_FAVOR) {
-            throw ReservaInvalidaException.datos("El pago con saldo a favor todavía no está disponible.");
-        }
+        boolean conSaldo = usarSaldo || elegido == MetodoPago.SALDO_FAVOR;
         Cotizacion cotizacion = cotizar(canchaId, fecha, bloques);
-        if (elegido == MetodoPago.EFECTIVO) {
+        BigDecimal aplicado = conSaldo ? saldo.disponible(clienteId).min(cotizacion.total()) : BigDecimal.ZERO;
+        boolean cubreTodo = aplicado.compareTo(cotizacion.total()) == 0;
+        if (elegido == MetodoPago.EFECTIVO && !cubreTodo) {
             metodosPara(clienteId).stream()
                     .filter(o -> o.metodo() == MetodoPago.EFECTIVO && !o.disponible())
                     .findFirst()
@@ -181,9 +212,17 @@ public class ReservarCanchaUseCase {
                                 ExcepcionNegocio.Tipo.CONFLICTO);
                     });
         }
+        Instant ahora = reloj.instant();
         Reserva nueva = Reserva.nueva(clienteId, canchaId, fecha, cotizacion.minutoInicio(), cotizacion.minutoFin(),
-                elegido, cotizacion.total(), reloj.instant(), cotizacion.minutosParaComprobante());
-        return new ReservaCreada(reservas.guardar(nueva), cotizacion.cancha());
+                elegido, cotizacion.total(), ahora, cotizacion.minutosParaComprobante(), aplicado);
+        Reserva guardada = transacciones.enTransaccion(() -> {
+            Reserva r = reservas.guardar(nueva);
+            if (aplicado.signum() > 0) {
+                saldo.usar(clienteId, r.getId(), aplicado, ahora);
+            }
+            return r;
+        });
+        return new ReservaCreada(guardada, cotizacion.cancha());
     }
 
     /** Los bloques como minutos desde las 00:00, sin repetidos y ordenados. */

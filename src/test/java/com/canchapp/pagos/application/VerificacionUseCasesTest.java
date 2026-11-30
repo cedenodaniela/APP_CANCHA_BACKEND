@@ -15,6 +15,8 @@ import com.canchapp.reservas.domain.ReservaInvalidaException;
 import com.canchapp.reservas.domain.ReservaModificadaException;
 import com.canchapp.reservas.domain.ReservaNoEncontradaException;
 import com.canchapp.reservas.domain.ReservaRepository;
+import com.canchapp.reservas.domain.SaldoDeReservas;
+import com.canchapp.shared.TransaccionesDirectas;
 import com.canchapp.usuarios.domain.UsuarioRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -32,6 +34,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -49,6 +52,7 @@ class VerificacionUseCasesTest {
     private UsuarioRepository usuarios;
     private CanchaRepository canchas;
     private Notificador notificador;
+    private SaldoDeReservas saldo;
     private VerificarComprobanteUseCase verificar;
 
     @BeforeEach
@@ -62,7 +66,8 @@ class VerificacionUseCasesTest {
         Cancha cancha = Cancha.reconstituir(1L, "Cancha 1", "Sintético", 30, 50, null, true, AHORA, AHORA);
         when(canchas.findById(1L)).thenReturn(Optional.of(cancha));
         when(canchas.findAll()).thenReturn(List.of(cancha));
-        verificar = new VerificarComprobanteUseCase(reservas, canchas, notificador,
+        saldo = mock(SaldoDeReservas.class);
+        verificar = new VerificarComprobanteUseCase(reservas, canchas, notificador, saldo, new TransaccionesDirectas(),
                 Clock.fixed(AHORA, ZoneId.of("America/Guayaquil")));
     }
 
@@ -103,6 +108,8 @@ class VerificacionUseCasesTest {
         assertThat(rechazada.bloqueaHorario()).isFalse();
         Aviso aviso = avisoEnviado();
         assertThat(aviso.tipo()).isEqualTo(TipoAviso.COMPROBANTE_RECHAZADO);
+        // El saldo que haya usado vuelve al cliente (RF-11).
+        verify(saldo).devolverUsado(eq(rechazada), any());
         assertThat(aviso.mensaje()).contains("fue rechazado: El monto no coincide.");
     }
 

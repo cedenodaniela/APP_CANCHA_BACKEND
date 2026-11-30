@@ -69,6 +69,10 @@ public class ReservaEntity {
     @Column(name = "cancelacion_solicitada", nullable = false)
     private boolean cancelacionSolicitada;
 
+    /** Parte del total pagada con saldo a favor (V11, RF-11). */
+    @Column(name = "saldo_aplicado", nullable = false, precision = 8, scale = 2)
+    private BigDecimal saldoAplicado;
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
     public Long getClienteId() { return clienteId; }
@@ -97,4 +101,6 @@ public class ReservaEntity {
     public void setVersion(Long version) { this.version = version; }
     public boolean isCancelacionSolicitada() { return cancelacionSolicitada; }
     public void setCancelacionSolicitada(boolean cancelacionSolicitada) { this.cancelacionSolicitada = cancelacionSolicitada; }
+    public BigDecimal getSaldoAplicado() { return saldoAplicado; }
+    public void setSaldoAplicado(BigDecimal saldoAplicado) { this.saldoAplicado = saldoAplicado; }
 }

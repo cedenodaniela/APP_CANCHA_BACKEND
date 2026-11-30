@@ -4,7 +4,8 @@ import com.canchapp.canchas.domain.CanchaRepository;
 import com.canchapp.notificaciones.domain.Aviso;
 import com.canchapp.notificaciones.domain.Notificador;
 import com.canchapp.notificaciones.domain.TipoAviso;
-import com.canchapp.reservas.domain.DevolucionSaldo;
+import com.canchapp.reservas.domain.SaldoDeReservas;
+import com.canchapp.shared.domain.Transacciones;
 import com.canchapp.reservas.domain.Reserva;
 import com.canchapp.reservas.domain.ReservaRepository;
 
@@ -29,15 +30,17 @@ public class ExpirarReservasUseCase {
     private static final ZoneId ZONA = ZoneId.of("America/Guayaquil");
 
     private final ReservaRepository reservas;
-    private final DevolucionSaldo devolucion;
+    private final SaldoDeReservas saldo;
+    private final Transacciones transacciones;
     private final Notificador notificador;
     private final TextosAviso textos;
     private final Clock reloj;
 
-    public ExpirarReservasUseCase(ReservaRepository reservas, DevolucionSaldo devolucion, Notificador notificador,
-                                  CanchaRepository canchas, Clock reloj) {
+    public ExpirarReservasUseCase(ReservaRepository reservas, SaldoDeReservas saldo, Transacciones transacciones,
+                                  Notificador notificador, CanchaRepository canchas, Clock reloj) {
         this.reservas = reservas;
-        this.devolucion = devolucion;
+        this.saldo = saldo;
+        this.transacciones = transacciones;
         this.notificador = notificador;
         this.textos = new TextosAviso(canchas);
         this.reloj = reloj;
@@ -50,8 +53,12 @@ public class ExpirarReservasUseCase {
         int expiradas = 0;
         for (Reserva pendiente : reservas.buscarPendientesQueVencenHasta(ahora)) {
             try {
-                Reserva expirada = reservas.guardar(pendiente.expirar(ahora));
-                devolucion.devolverSaldoUsado(expirada);
+                // Expirar y devolver el saldo usado van juntos: o pasan las dos cosas o ninguna.
+                Reserva expirada = transacciones.enTransaccion(() -> {
+                    Reserva guardada = reservas.guardar(pendiente.expirar(ahora));
+                    saldo.devolverUsado(guardada, ahora);
+                    return guardada;
+                });
                 notificador.notificarUnaVez(new Aviso(expirada.getClienteId(), expirada.getId(), TipoAviso.RESERVA_EXPIRADA,
                         "Reserva expirada",
                         "Tu reserva de " + textos.reserva(expirada, hoy) + " expiró porque no llegó el comprobante a tiempo. "

@@ -14,7 +14,8 @@ import com.canchapp.reservas.application.ExpirarReservasUseCase;
 import com.canchapp.reservas.application.RecordarPartidoUseCase;
 import com.canchapp.reservas.application.ConsultarReservasUseCase;
 import com.canchapp.reservas.application.ReservarCanchaUseCase;
-import com.canchapp.reservas.domain.DevolucionSaldo;
+import com.canchapp.reservas.domain.SaldoDeReservas;
+import com.canchapp.shared.domain.Transacciones;
 import com.canchapp.reservas.domain.ReservaRepository;
 import com.canchapp.usuarios.domain.UsuarioRepository;
 import org.springframework.beans.factory.annotation.Value;
@@ -45,8 +46,9 @@ public class ConfiguracionReservas {
     @Bean
     public ReservarCanchaUseCase reservarCanchaUseCase(ConsultarDisponibilidadUseCase disponibilidad,
                                                        ReservaRepository reservas,
-                                                       ConfiguracionRepository configuracion, Clock reloj) {
-        return new ReservarCanchaUseCase(disponibilidad, reservas, configuracion, reloj);
+                                                       ConfiguracionRepository configuracion, SaldoDeReservas saldo,
+                                                       Transacciones transacciones, Clock reloj) {
+        return new ReservarCanchaUseCase(disponibilidad, reservas, configuracion, saldo, transacciones, reloj);
     }
 
     @Bean
@@ -57,19 +59,11 @@ public class ConfiguracionReservas {
 
     // ------------------------------------------------------------ Procesos automáticos (RF-13)
 
-    /**
-     * Ninguna reserva usa saldo a favor hasta RF-11 (iteración 3): no hay nada que devolver. RF-11
-     * reemplaza este bean por el del módulo {@code pagos}.
-     */
     @Bean
-    public DevolucionSaldo devolucionSaldo() {
-        return reserva -> { };
-    }
-
-    @Bean
-    public ExpirarReservasUseCase expirarReservasUseCase(ReservaRepository reservas, DevolucionSaldo devolucion,
-                                                         Notificador notificador, CanchaRepository canchas, Clock reloj) {
-        return new ExpirarReservasUseCase(reservas, devolucion, notificador, canchas, reloj);
+    public ExpirarReservasUseCase expirarReservasUseCase(ReservaRepository reservas, SaldoDeReservas saldo,
+                                                         Transacciones transacciones, Notificador notificador,
+                                                         CanchaRepository canchas, Clock reloj) {
+        return new ExpirarReservasUseCase(reservas, saldo, transacciones, notificador, canchas, reloj);
     }
 
     @Bean

@@ -175,6 +175,9 @@
           "inicio" : {
             "type" : "string"
           },
+          "montoEsperado" : {
+            "type" : "number"
+          },
           "reservaId" : {
             "format" : "int64",
             "type" : "integer"
@@ -251,6 +254,15 @@
           "minutosParaComprobante" : {
             "format" : "int32",
             "type" : "integer"
+          },
+          "montoConSaldo" : {
+            "type" : "number"
+          },
+          "saldoAplicable" : {
+            "type" : "number"
+          },
+          "saldoDisponible" : {
+            "type" : "number"
           },
           "total" : {
             "type" : "number"
@@ -505,6 +517,9 @@
             "enum" : [ "TRANSFERENCIA", "EFECTIVO", "SALDO_FAVOR" ],
             "type" : "string"
           },
+          "montoAPagar" : {
+            "type" : "number"
+          },
           "telefono" : {
             "type" : "string"
           },
@@ -555,10 +570,16 @@
             "enum" : [ "TRANSFERENCIA", "EFECTIVO", "SALDO_FAVOR" ],
             "type" : "string"
           },
+          "montoAPagar" : {
+            "type" : "number"
+          },
           "motivoRechazo" : {
             "type" : "string"
           },
           "saldoAlCancelar" : {
+            "type" : "number"
+          },
+          "saldoAplicado" : {
             "type" : "number"
           },
           "total" : {
@@ -602,6 +623,12 @@
             "enum" : [ "TRANSFERENCIA", "EFECTIVO", "SALDO_FAVOR" ],
             "type" : "string"
           },
+          "montoAPagar" : {
+            "type" : "number"
+          },
+          "saldoAplicado" : {
+            "type" : "number"
+          },
           "total" : {
             "type" : "number"
           },
@@ -630,6 +657,9 @@
           "metodoPago" : {
             "enum" : [ "TRANSFERENCIA", "EFECTIVO", "SALDO_FAVOR" ],
             "type" : "string"
+          },
+          "usarSaldo" : {
+            "type" : "boolean"
           }
         },
         "type" : "object"

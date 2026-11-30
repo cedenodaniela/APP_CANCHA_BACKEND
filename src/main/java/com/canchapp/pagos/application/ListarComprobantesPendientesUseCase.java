@@ -26,13 +26,14 @@ import java.util.stream.Collectors;
 public class ListarComprobantesPendientesUseCase {
 
     /**
-     * Un comprobante por revisar. {@code total} es el monto que debió transferir el cliente (RN-03).
+     * Un comprobante por revisar. {@code total} es el total de la reserva (RN-03) y
+     * {@code montoEsperado} lo que debió transferir el cliente: el total menos el saldo aplicado (RF-11).
      *
      * @param cancelacionSolicitada el cliente quiso cancelar mientras esperaba (RN-11): revisar primero
      */
     public record ComprobantePendiente(Long reservaId, String cliente, String telefono, Long canchaId, String cancha,
                                        LocalDate fecha, int minutoInicio, int minutoFin, BigDecimal total,
-                                       Instant subidoEn, boolean cancelacionSolicitada) {
+                                       Instant subidoEn, boolean cancelacionSolicitada, BigDecimal montoEsperado) {
     }
 
     private final ReservaRepository reservas;
@@ -66,6 +67,6 @@ public class ListarComprobantesPendientesUseCase {
                 cliente.map(Usuario::getTelefono).orElse(null),
                 r.getCanchaId(), canchasPorId.getOrDefault(r.getCanchaId(), ""),
                 r.getFecha(), r.getMinutoInicio(), r.getMinutoFin(), r.getTotal(),
-                comprobante.map(Comprobante::subidoEn).orElse(null), r.isCancelacionSolicitada());
+                comprobante.map(Comprobante::subidoEn).orElse(null), r.isCancelacionSolicitada(), r.montoAPagar());
     }
 }
