@@ -311,4 +311,42 @@ class ReservaTest {
         assertThatThrownBy(() -> nueva(MetodoPago.TRANSFERENCIA).solicitarCancelacion())
                 .isInstanceOf(ReservaInvalidaException.class);
     }
+
+    @Test
+    @DisplayName("dado un saldo de $10 en una reserva de $37.50, cuando se reserva por transferencia, entonces quedan $27.50 por pagar y el saldo vuelve si se cancela (RF-11)")
+    void saldoParcial() {
+        Reserva r = Reserva.nueva(7L, 1L, MANANA, 18 * 60, 19 * 60 + 30, MetodoPago.TRANSFERENCIA, new BigDecimal("37.50"),
+                AHORA, MINUTOS_EXPIRACION, new BigDecimal("10"));
+
+        assertThat(r.getEstado()).isEqualTo(EstadoReserva.PENDIENTE_COMPROBANTE);
+        assertThat(r.getSaldoAplicado()).isEqualByComparingTo("10.00");
+        assertThat(r.montoAPagar()).isEqualByComparingTo("27.50");
+        assertThat(r.montoQueVuelveAlCancelar()).isEqualByComparingTo("10.00");
+    }
+
+    @Test
+    @DisplayName("dado un saldo que cubre el total, cuando se reserva, entonces se paga con saldo y queda PAGADA sin nada por pagar (RF-11)")
+    void saldoTotal() {
+        Reserva r = Reserva.nueva(7L, 1L, MANANA, 18 * 60, 19 * 60 + 30, MetodoPago.EFECTIVO, new BigDecimal("37.50"),
+                AHORA, MINUTOS_EXPIRACION, new BigDecimal("37.50"));
+
+        assertThat(r.getEstado()).isEqualTo(EstadoReserva.PAGADA);
+        assertThat(r.getMetodoPago()).isEqualTo(MetodoPago.SALDO_FAVOR);
+        assertThat(r.montoAPagar()).isZero();
+        assertThat(r.getVenceComprobanteEn()).isNull();
+    }
+
+    @Test
+    @DisplayName("dado un saldo mayor que el total o negativo, cuando se reserva, entonces se rechaza (RN-10)")
+    void saldoFueraDeRango() {
+        assertThatThrownBy(() -> Reserva.nueva(7L, 1L, MANANA, 18 * 60, 19 * 60, MetodoPago.TRANSFERENCIA,
+                new BigDecimal("25.00"), AHORA, MINUTOS_EXPIRACION, new BigDecimal("30")))
+                .isInstanceOf(ReservaInvalidaException.class);
+        assertThatThrownBy(() -> Reserva.nueva(7L, 1L, MANANA, 18 * 60, 19 * 60, MetodoPago.TRANSFERENCIA,
+                new BigDecimal("25.00"), AHORA, MINUTOS_EXPIRACION, new BigDecimal("-1")))
+                .isInstanceOf(ReservaInvalidaException.class);
+        assertThatThrownBy(() -> Reserva.nueva(7L, 1L, MANANA, 18 * 60, 19 * 60, MetodoPago.SALDO_FAVOR,
+                new BigDecimal("25.00"), AHORA, MINUTOS_EXPIRACION, new BigDecimal("5")))
+                .hasMessageContaining("no alcanza");
+    }
 }

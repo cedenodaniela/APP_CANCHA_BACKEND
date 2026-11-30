@@ -35,6 +35,7 @@ public final class Reserva {
     public static final int MOTIVO_MAXIMO = 300;
 
     private static final ZoneId ZONA = ZoneId.of("America/Guayaquil");
+    private static final BigDecimal CERO = BigDecimal.ZERO.setScale(2);
 
     private final Long id;
     private final Long clienteId;
@@ -59,10 +60,17 @@ public final class Reserva {
      * se cancela; la marca le dice al administrador que la revise primero.
      */
     private final boolean cancelacionSolicitada;
+    /**
+     * Parte del total pagada con saldo a favor (RF-11). El resto se paga por transferencia o en efectivo;
+     * si cubre todo, la reserva nace {@code PAGADA}. Vuelve al saldo si la reserva expira, se rechaza o
+     * se cancela sin haberse pagado.
+     */
+    private final BigDecimal saldoAplicado;
 
     private Reserva(Long id, Long clienteId, Long canchaId, LocalDate fecha, int minutoInicio, int minutoFin,
                     MetodoPago metodoPago, BigDecimal total, EstadoReserva estado, Instant creadaEn,
-                    Instant venceComprobanteEn, String motivoRechazo, long version, boolean cancelacionSolicitada) {
+                    Instant venceComprobanteEn, String motivoRechazo, long version, boolean cancelacionSolicitada,
+                    BigDecimal saldoAplicado) {
         this.id = id;
         this.clienteId = clienteId;
         this.canchaId = canchaId;
@@ -77,6 +85,7 @@ public final class Reserva {
         this.motivoRechazo = motivoRechazo;
         this.version = version;
         this.cancelacionSolicitada = cancelacionSolicitada;
+        this.saldoAplicado = saldoAplicado == null ? CERO : saldoAplicado.setScale(2, RoundingMode.HALF_UP);
     }
 
     /**
@@ -95,6 +104,24 @@ public final class Reserva {
      */
     public static Reserva nueva(Long clienteId, Long canchaId, LocalDate fecha, int minutoInicio, int minutoFin,
                                 MetodoPago metodoPago, BigDecimal total, Instant ahora, int minutosExpiracion) {
+        // Pagar con saldo a favor sin decir cuánto es pagar todo con saldo.
+        BigDecimal saldo = metodoPago == MetodoPago.SALDO_FAVOR ? total : CERO;
+        return nueva(clienteId, canchaId, fecha, minutoInicio, minutoFin, metodoPago, total, ahora, minutosExpiracion, saldo);
+    }
+
+    /**
+     * Crea una reserva nueva usando parte del saldo a favor (RF-11). Si el saldo cubre el total, la
+     * reserva se paga con saldo y nace {@code PAGADA}, cualquiera sea el método pedido; si no, la
+     * diferencia se paga con {@code metodoPago} (DERCAS, proceso P5).
+     *
+     * @param saldoAplicado entre 0 y el total
+     * @throws ReservaInvalidaException si el saldo es negativo o pasa del total, o si se pide pagar todo
+     *                                  con saldo y no alcanza
+     * @see #nueva(Long, Long, LocalDate, int, int, MetodoPago, BigDecimal, Instant, int)
+     */
+    public static Reserva nueva(Long clienteId, Long canchaId, LocalDate fecha, int minutoInicio, int minutoFin,
+                                MetodoPago metodoPago, BigDecimal total, Instant ahora, int minutosExpiracion,
+                                BigDecimal saldoAplicado) {
         Objects.requireNonNull(clienteId, "clienteId");
         Objects.requireNonNull(canchaId, "canchaId");
         Objects.requireNonNull(fecha, "fecha");
@@ -103,6 +130,15 @@ public final class Reserva {
         if (total == null || total.signum() <= 0) {
             throw ReservaInvalidaException.datos("El total de la reserva debe ser mayor que 0.");
         }
+        BigDecimal saldo = saldoAplicado == null ? CERO : saldoAplicado.setScale(2, RoundingMode.HALF_UP);
+        if (saldo.signum() < 0 || saldo.compareTo(total) > 0) {
+            throw ReservaInvalidaException.datos("El saldo aplicado debe estar entre 0 y el total de la reserva.");
+        }
+        if (saldo.compareTo(total) == 0) {
+            metodoPago = MetodoPago.SALDO_FAVOR;
+        } else if (metodoPago == MetodoPago.SALDO_FAVOR) {
+            throw ReservaInvalidaException.datos("Tu saldo a favor no alcanza para el total: elige cómo pagar la diferencia.");
+        }
         EstadoReserva inicial = switch (metodoPago) {
             case TRANSFERENCIA -> EstadoReserva.PENDIENTE_COMPROBANTE;
             case EFECTIVO -> EstadoReserva.CONFIRMADA;
@@ -110,7 +146,7 @@ public final class Reserva {
         };
         Instant vence = metodoPago == MetodoPago.TRANSFERENCIA ? ahora.plus(Duration.ofMinutes(minutosExpiracion)) : null;
         return new Reserva(null, clienteId, canchaId, fecha, minutoInicio, minutoFin, metodoPago,
-                total.setScale(2, RoundingMode.HALF_UP), inicial, ahora, vence, null, 0L, false);
+                total.setScale(2, RoundingMode.HALF_UP), inicial, ahora, vence, null, 0L, false, saldo);
     }
 
     /** Reconstruye una reserva guardada, con versión 0. Lo usan las pruebas. */
@@ -135,8 +171,17 @@ public final class Reserva {
                                        int minutoFin, MetodoPago metodoPago, BigDecimal total, EstadoReserva estado,
                                        Instant creadaEn, Instant venceComprobanteEn, String motivoRechazo,
                                        long version, boolean cancelacionSolicitada) {
+        return reconstituir(id, clienteId, canchaId, fecha, minutoInicio, minutoFin, metodoPago, total, estado,
+                creadaEn, venceComprobanteEn, motivoRechazo, version, cancelacionSolicitada, CERO);
+    }
+
+    /** Reconstruye una reserva guardada con todos sus datos, incluido el saldo aplicado (RF-11). */
+    public static Reserva reconstituir(Long id, Long clienteId, Long canchaId, LocalDate fecha, int minutoInicio,
+                                       int minutoFin, MetodoPago metodoPago, BigDecimal total, EstadoReserva estado,
+                                       Instant creadaEn, Instant venceComprobanteEn, String motivoRechazo,
+                                       long version, boolean cancelacionSolicitada, BigDecimal saldoAplicado) {
         return new Reserva(id, clienteId, canchaId, fecha, minutoInicio, minutoFin, metodoPago, total, estado,
-                creadaEn, venceComprobanteEn, motivoRechazo, version, cancelacionSolicitada);
+                creadaEn, venceComprobanteEn, motivoRechazo, version, cancelacionSolicitada, saldoAplicado);
     }
 
     /** RN-01: bloques de 30 minutos, al menos 2, consecutivos dentro del mismo día. */
@@ -275,7 +320,7 @@ public final class Reserva {
     public Reserva solicitarCancelacion() {
         exigir(EstadoReserva.EN_VERIFICACION, "pedir la cancelación de");
         return new Reserva(id, clienteId, canchaId, fecha, minutoInicio, minutoFin, metodoPago, total, estado,
-                creadaEn, venceComprobanteEn, motivoRechazo, version, true);
+                creadaEn, venceComprobanteEn, motivoRechazo, version, true, saldoAplicado);
     }
 
     // ------------------------------------------------------------ Consultas
@@ -296,10 +341,15 @@ public final class Reserva {
 
     /**
      * Lo que vuelve como saldo a favor si se cancela (RN-09, RN-10): el total si ya está pagada; si no,
-     * nada, porque no se pagó. RF-11 suma el saldo que se haya usado en la reserva.
+     * solo el saldo que se usó en ella (RF-11), porque el resto todavía no se pagó.
      */
     public BigDecimal montoQueVuelveAlCancelar() {
-        return estado == EstadoReserva.PAGADA ? total : BigDecimal.ZERO.setScale(2);
+        return estado == EstadoReserva.PAGADA ? total : saldoAplicado;
+    }
+
+    /** Lo que falta pagar por transferencia o en efectivo: el total menos el saldo aplicado (RF-11). */
+    public BigDecimal montoAPagar() {
+        return total.subtract(saldoAplicado);
     }
 
     /** RN-04: si la reserva ocupa sus bloques. */
@@ -323,7 +373,8 @@ public final class Reserva {
 
     private Reserva con(EstadoReserva nuevo, String motivo) {
         return new Reserva(id, clienteId, canchaId, fecha, minutoInicio, minutoFin, metodoPago, total, nuevo,
-                creadaEn, venceComprobanteEn, motivo != null ? motivo : motivoRechazo, version, cancelacionSolicitada);
+                creadaEn, venceComprobanteEn, motivo != null ? motivo : motivoRechazo, version, cancelacionSolicitada,
+                saldoAplicado);
     }
 
     public Long getId() { return id; }
@@ -340,4 +391,5 @@ public final class Reserva {
     public String getMotivoRechazo() { return motivoRechazo; }
     public long getVersion() { return version; }
     public boolean isCancelacionSolicitada() { return cancelacionSolicitada; }
+    public BigDecimal getSaldoAplicado() { return saldoAplicado; }
 }

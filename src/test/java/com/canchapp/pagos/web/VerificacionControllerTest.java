@@ -60,7 +60,7 @@ class VerificacionControllerTest {
     @DisplayName("dado un administrador, cuando pide los pendientes, entonces recibe el cliente, el horario y el monto esperado")
     void pendientes() throws Exception {
         when(listar.ejecutar()).thenReturn(List.of(new ComprobantePendiente(9L, "Ana Mera", "0991234567", 1L, "Cancha 1",
-                DOMINGO, 1080, 1140, new BigDecimal("25.00"), Instant.parse("2026-11-28T15:10:00Z"), true)));
+                DOMINGO, 1080, 1140, new BigDecimal("25.00"), Instant.parse("2026-11-28T15:10:00Z"), true, new BigDecimal("25.00"))));
 
         mvc.perform(get("/api/v1/comprobantes/pendientes").with(administrador()))
                 .andExpect(status().isOk())

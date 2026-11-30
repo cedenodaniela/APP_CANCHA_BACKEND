@@ -53,7 +53,9 @@ public class ReservaController {
      * @param fecha   «AAAA-MM-DD»
      * @param bloques el inicio de cada bloque de 30 minutos («17:30»), seguidos y al menos 2 (RN-01)
      */
-    public record ReservaSolicitud(Long canchaId, String fecha, List<String> bloques, MetodoPago metodoPago) {
+    /** @param usarSaldo usar el saldo a favor del cliente (RF-11); sin él, no se usa */
+    public record ReservaSolicitud(Long canchaId, String fecha, List<String> bloques, MetodoPago metodoPago,
+                                   Boolean usarSaldo) {
     }
 
     /** Un método de pago y si el cliente puede usarlo ahora; si no, el motivo para mostrarle (RF-10). */
@@ -63,14 +65,19 @@ public class ReservaController {
     /** El total y el plazo para el comprobante, calculados por el backend. */
     public record CotizacionRespuesta(Long canchaId, String cancha, LocalDate fecha, String inicio, String fin,
                                       @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal total,
-                                      int minutosParaComprobante, List<OpcionPagoRespuesta> metodosPago) {
+                                      int minutosParaComprobante, List<OpcionPagoRespuesta> metodosPago,
+                                      @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal saldoDisponible,
+                                      @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal saldoAplicable,
+                                      @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal montoConSaldo) {
     }
 
     /** La reserva creada. {@code venceComprobanteEn} es el instante límite para subir el comprobante (RN-05). */
     public record ReservaRespuesta(Long id, Long canchaId, String cancha, LocalDate fecha, String inicio, String fin,
                                    EstadoReserva estado, MetodoPago metodoPago,
                                    @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal total,
-                                   Instant venceComprobanteEn) {
+                                   Instant venceComprobanteEn,
+                                   @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal saldoAplicado,
+                                   @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal montoAPagar) {
     }
 
     /** Datos de la cuenta del complejo para la transferencia (RF-03). */
@@ -86,7 +93,9 @@ public class ReservaController {
                                           @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal total,
                                           Instant venceComprobanteEn, String motivoRechazo,
                                           DatosBancarios datosBancarios, boolean cancelable, Instant cancelableHasta,
-                                          @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal saldoAlCancelar) {
+                                          @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal saldoAlCancelar,
+                                          @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal saldoAplicado,
+                                          @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal montoAPagar) {
     }
 
     private final ReservarCanchaUseCase reservar;
@@ -109,7 +118,8 @@ public class ReservaController {
                 solicitud.bloques());
         return new CotizacionRespuesta(c.canchaId(), c.cancha(), c.fecha(), texto(c.minutoInicio()),
                 texto(c.minutoFin()), c.total(), c.minutosParaComprobante(),
-                c.metodosPago().stream().map(o -> new OpcionPagoRespuesta(o.metodo(), o.disponible(), o.motivo())).toList());
+                c.metodosPago().stream().map(o -> new OpcionPagoRespuesta(o.metodo(), o.disponible(), o.motivo())).toList(),
+                c.saldoDisponible(), c.saldoAplicable(), c.montoConSaldo());
     }
 
     /**
@@ -122,10 +132,12 @@ public class ReservaController {
     @PreAuthorize("hasRole('CLIENTE')")
     public ReservaRespuesta reservar(@RequestBody ReservaSolicitud solicitud, Authentication sesion) {
         ReservaCreada creada = reservar.reservar(usuario(sesion), solicitud.canchaId(),
-                leerFecha(solicitud.fecha()), solicitud.bloques(), solicitud.metodoPago());
+                leerFecha(solicitud.fecha()), solicitud.bloques(), solicitud.metodoPago(),
+                Boolean.TRUE.equals(solicitud.usarSaldo()));
         Reserva r = creada.reserva();
         return new ReservaRespuesta(r.getId(), r.getCanchaId(), creada.cancha(), r.getFecha(), texto(r.getMinutoInicio()),
-                texto(r.getMinutoFin()), r.getEstado(), r.getMetodoPago(), r.getTotal(), r.getVenceComprobanteEn());
+                texto(r.getMinutoFin()), r.getEstado(), r.getMetodoPago(), r.getTotal(), r.getVenceComprobanteEn(),
+                r.getSaldoAplicado(), r.montoAPagar());
     }
 
     /**
@@ -185,7 +197,7 @@ public class ReservaController {
                 texto(r.getMinutoInicio()), texto(r.getMinutoFin()), r.getEstado(), r.getMetodoPago(), r.getTotal(),
                 r.getVenceComprobanteEn(), r.getMotivoRechazo(),
                 new DatosBancarios(c.banco(), c.tipoCuenta(), c.numeroCuenta(), c.titularCuenta()),
-                d.cancelable(), d.cancelableHasta(), d.saldoAlCancelar());
+                d.cancelable(), d.cancelableHasta(), d.saldoAlCancelar(), r.getSaldoAplicado(), r.montoAPagar());
     }
 
     /** El id del usuario es el {@code sub} del JWT. */

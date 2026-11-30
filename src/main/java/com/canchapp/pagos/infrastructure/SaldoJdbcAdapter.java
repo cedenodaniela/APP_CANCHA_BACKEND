@@ -54,6 +54,22 @@ public class SaldoJdbcAdapter implements SaldoRepository {
         return nuevo;
     }
 
+    /** Una sola sentencia condicionada: si dos reservas lo usan a la vez, la segunda no lo encuentra. */
+    @Override
+    @Transactional
+    public boolean debitar(Long clienteId, Long reservaId, BigDecimal monto, Instant ahora) {
+        Timestamp momento = Timestamp.valueOf(LocalDateTime.ofInstant(ahora, ConfiguracionTiempo.ZONA_COMPLEJO));
+        int filas = jdbc.update("""
+                UPDATE saldo_cliente SET saldo = saldo - ?, fecha_actualizacion = ?
+                WHERE cliente_id = ? AND saldo >= ?""", monto, momento, clienteId, monto);
+        if (filas == 0) {
+            return false;
+        }
+        jdbc.update("INSERT INTO movimiento_saldo (cliente_id, reserva_id, tipo, monto, fecha) VALUES (?, ?, ?, ?, ?)",
+                clienteId, reservaId, TipoMovimientoSaldo.USO.name(), monto, momento);
+        return true;
+    }
+
     @Override
     public List<MovimientoSaldo> ultimosMovimientos(Long clienteId, int cuantos) {
         return jdbc.query("""

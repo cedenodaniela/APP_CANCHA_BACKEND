@@ -24,6 +24,8 @@ import com.canchapp.reservas.domain.MetodoPago;
 import com.canchapp.reservas.domain.Reserva;
 import com.canchapp.reservas.domain.ReservaInvalidaException;
 import com.canchapp.reservas.domain.ReservaRepository;
+import com.canchapp.reservas.domain.SaldoDeReservas;
+import com.canchapp.shared.TransaccionesDirectas;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -44,6 +46,8 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -60,6 +64,7 @@ class ReservarCanchaUseCaseTest {
     private static final Long CLIENTE = 7L;
 
     private ReservaRepository reservas;
+    private SaldoDeReservas saldo;
     private ReservarCanchaUseCase caso;
 
     @BeforeEach
@@ -88,13 +93,15 @@ class ReservarCanchaUseCaseTest {
             Reserva r = inv.getArgument(0);
             return Reserva.reconstituir(99L, r.getClienteId(), r.getCanchaId(), r.getFecha(), r.getMinutoInicio(),
                     r.getMinutoFin(), r.getMetodoPago(), r.getTotal(), r.getEstado(), r.getCreadaEn(),
-                    r.getVenceComprobanteEn(), r.getMotivoRechazo());
+                    r.getVenceComprobanteEn(), r.getMotivoRechazo(), 0L, false, r.getSaldoAplicado());
         });
 
         Clock reloj = Clock.fixed(AHORA, ZONA);
         ConsultarDisponibilidadUseCase disponibilidad = new ConsultarDisponibilidadUseCase(horarios, tarifas, bloqueos,
                 reservas, canchas, configuracion, reloj);
-        caso = new ReservarCanchaUseCase(disponibilidad, reservas, configuracion, reloj);
+        saldo = mock(SaldoDeReservas.class);
+        when(saldo.disponible(any())).thenReturn(new BigDecimal("0.00"));
+        caso = new ReservarCanchaUseCase(disponibilidad, reservas, configuracion, saldo, new TransaccionesDirectas(), reloj);
     }
 
     @Test
@@ -251,9 +258,60 @@ class ReservarCanchaUseCaseTest {
     }
 
     @Test
-    @DisplayName("dado el saldo a favor, cuando se elige para reservar, entonces todavía no está disponible (RF-11)")
-    void saldoTodaviaNo() {
+    @DisplayName("dado un saldo que no cubre el total, cuando se elige pagar solo con saldo, entonces se pide elegir cómo pagar la diferencia (RF-11)")
+    void saldoNoAlcanza() {
+        when(saldo.disponible(CLIENTE)).thenReturn(new BigDecimal("5.00"));
+
         assertThatThrownBy(() -> caso.reservar(CLIENTE, 1L, HOY, List.of("17:30", "18:00"), MetodoPago.SALDO_FAVOR))
-                .isInstanceOf(ReservaInvalidaException.class);
+                .isInstanceOf(ReservaInvalidaException.class)
+                .hasMessageContaining("no alcanza");
+    }
+
+    @Test
+    @DisplayName("dado un saldo de $10, cuando cotiza 17:30–18:30 ($22.50), entonces se le ofrece aplicar $10 y pagar $12.50 (RF-11)")
+    void cotizaConSaldo() {
+        when(saldo.disponible(CLIENTE)).thenReturn(new BigDecimal("10.00"));
+
+        Cotizacion c = caso.cotizar(CLIENTE, 1L, HOY, List.of("17:30", "18:00"));
+
+        assertThat(c.saldoDisponible()).isEqualByComparingTo("10.00");
+        assertThat(c.saldoAplicable()).isEqualByComparingTo("10.00");
+        assertThat(c.montoConSaldo()).isEqualByComparingTo("12.50");
+    }
+
+    @Test
+    @DisplayName("dado un saldo de $10, cuando reserva usándolo, entonces se descuentan $10, quedan $12.50 por transferencia y todo va en una transacción (RF-11)")
+    void reservaConSaldoParcial() {
+        when(saldo.disponible(CLIENTE)).thenReturn(new BigDecimal("10.00"));
+
+        Reserva r = caso.reservar(CLIENTE, 1L, HOY, List.of("17:30", "18:00"), MetodoPago.TRANSFERENCIA, true).reserva();
+
+        assertThat(r.getEstado()).isEqualTo(EstadoReserva.PENDIENTE_COMPROBANTE);
+        assertThat(r.getSaldoAplicado()).isEqualByComparingTo("10.00");
+        assertThat(r.montoAPagar()).isEqualByComparingTo("12.50");
+        verify(saldo).usar(eq(CLIENTE), eq(99L), argThat(m -> m.compareTo(new BigDecimal("10.00")) == 0), any());
+    }
+
+    @Test
+    @DisplayName("dado un saldo de $30, cuando reserva $22.50 usándolo, entonces queda PAGADA con saldo y solo se descuentan $22.50 (RF-11)")
+    void saldoCubreTodo() {
+        when(saldo.disponible(CLIENTE)).thenReturn(new BigDecimal("30.00"));
+
+        Reserva r = caso.reservar(CLIENTE, 1L, HOY, List.of("17:30", "18:00"), MetodoPago.TRANSFERENCIA, true).reserva();
+
+        assertThat(r.getEstado()).isEqualTo(EstadoReserva.PAGADA);
+        assertThat(r.getMetodoPago()).isEqualTo(MetodoPago.SALDO_FAVOR);
+        verify(saldo).usar(eq(CLIENTE), eq(99L), argThat(m -> m.compareTo(new BigDecimal("22.50")) == 0), any());
+    }
+
+    @Test
+    @DisplayName("dado que no pide usar su saldo, cuando reserva, entonces no se toca el saldo")
+    void sinUsarSaldo() {
+        when(saldo.disponible(CLIENTE)).thenReturn(new BigDecimal("30.00"));
+
+        Reserva r = caso.reservar(CLIENTE, 1L, HOY, List.of("17:30", "18:00"), MetodoPago.TRANSFERENCIA, false).reserva();
+
+        assertThat(r.getSaldoAplicado()).isZero();
+        verify(saldo, never()).usar(any(), any(), any(), any());
     }
 }

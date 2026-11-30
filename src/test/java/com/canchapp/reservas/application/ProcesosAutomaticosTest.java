@@ -5,7 +5,8 @@ import com.canchapp.canchas.domain.CanchaRepository;
 import com.canchapp.notificaciones.domain.Aviso;
 import com.canchapp.notificaciones.domain.Notificador;
 import com.canchapp.notificaciones.domain.TipoAviso;
-import com.canchapp.reservas.domain.DevolucionSaldo;
+import com.canchapp.reservas.domain.SaldoDeReservas;
+import com.canchapp.shared.TransaccionesDirectas;
 import com.canchapp.reservas.domain.EstadoReserva;
 import com.canchapp.reservas.domain.MetodoPago;
 import com.canchapp.reservas.domain.PaginaReservas;
@@ -90,8 +91,22 @@ class ProcesosAutomaticosTest {
     class Expirar {
 
         private ExpirarReservasUseCase expirar() {
-            DevolucionSaldo devolucion = r -> devueltas.add(r.getId());
-            return new ExpirarReservasUseCase(reservas, devolucion, avisos, canchas, reloj);
+            SaldoDeReservas saldo = new SaldoDeReservas() {
+                @Override
+                public BigDecimal disponible(Long clienteId) {
+                    return BigDecimal.ZERO;
+                }
+
+                @Override
+                public void usar(Long clienteId, Long reservaId, BigDecimal monto, Instant ahora) {
+                }
+
+                @Override
+                public void devolverUsado(Reserva reserva, Instant ahora) {
+                    devueltas.add(reserva.getId());
+                }
+            };
+            return new ExpirarReservasUseCase(reservas, saldo, new TransaccionesDirectas(), avisos, canchas, reloj);
         }
 
         @Test

@@ -11,8 +11,11 @@ import com.canchapp.reservas.domain.ReservaInvalidaException;
 import com.canchapp.reservas.domain.ReservaModificadaException;
 import com.canchapp.reservas.domain.ReservaNoEncontradaException;
 import com.canchapp.reservas.domain.ReservaRepository;
+import com.canchapp.reservas.domain.SaldoDeReservas;
+import com.canchapp.shared.domain.Transacciones;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 
@@ -35,13 +38,17 @@ public class VerificarComprobanteUseCase {
     private final ReservaRepository reservas;
     private final CanchaRepository canchas;
     private final Notificador notificador;
+    private final SaldoDeReservas saldo;
+    private final Transacciones transacciones;
     private final Clock reloj;
 
     public VerificarComprobanteUseCase(ReservaRepository reservas, CanchaRepository canchas, Notificador notificador,
-                                       Clock reloj) {
+                                       SaldoDeReservas saldo, Transacciones transacciones, Clock reloj) {
         this.reservas = reservas;
         this.canchas = canchas;
         this.notificador = notificador;
+        this.saldo = saldo;
+        this.transacciones = transacciones;
         this.reloj = reloj;
     }
 
@@ -69,7 +76,14 @@ public class VerificarComprobanteUseCase {
      * @see #aprobar
      */
     public Reserva rechazar(Long reservaId, String motivo) {
-        Reserva rechazada = reservas.guardar(buscar(reservaId).rechazarComprobante(motivo));
+        Reserva cambiada = buscar(reservaId).rechazarComprobante(motivo);
+        Instant ahora = reloj.instant();
+        // El saldo usado vuelve al cliente: la reserva no se concretó (RF-11). Va junto con el rechazo.
+        Reserva rechazada = transacciones.enTransaccion(() -> {
+            Reserva guardada = reservas.guardar(cambiada);
+            saldo.devolverUsado(guardada, ahora);
+            return guardada;
+        });
         notificador.notificar(new Aviso(rechazada.getClienteId(), rechazada.getId(), TipoAviso.COMPROBANTE_RECHAZADO,
                 "Comprobante rechazado",
                 "Tu comprobante para " + descripcion(rechazada) + " fue rechazado: " + rechazada.getMotivoRechazo()

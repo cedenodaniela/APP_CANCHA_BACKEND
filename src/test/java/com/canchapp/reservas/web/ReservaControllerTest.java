@@ -83,7 +83,8 @@ class ReservaControllerTest {
         when(reservar.cotizar(7L, 1L, FECHA, List.of("17:30", "18:00")))
                 .thenReturn(new Cotizacion(1L, "Cancha 1", FECHA, 1050, 1110, new BigDecimal("22.50"), 15, List.of(
                         new OpcionPago(MetodoPago.TRANSFERENCIA, true, null),
-                        new OpcionPago(MetodoPago.EFECTIVO, false, "Ya tienes una reserva en efectivo por pagar."))));
+                        new OpcionPago(MetodoPago.EFECTIVO, false, "Ya tienes una reserva en efectivo por pagar.")),
+                        new BigDecimal("10.00"), new BigDecimal("10.00")));
 
         mvc.perform(post("/api/v1/reservas/cotizacion").with(cliente())
                         .contentType(MediaType.APPLICATION_JSON).content(CUERPO))
@@ -107,7 +108,7 @@ class ReservaControllerTest {
         Reserva creada = Reserva.reconstituir(99L, 7L, 1L, FECHA, 1050, 1110, MetodoPago.TRANSFERENCIA,
                 new BigDecimal("22.50"), EstadoReserva.PENDIENTE_COMPROBANTE, Instant.parse("2026-11-28T15:00:00Z"),
                 vence, null);
-        when(reservar.reservar(eq(7L), eq(1L), eq(FECHA), any(), any())).thenReturn(new ReservaCreada(creada, "Cancha 1"));
+        when(reservar.reservar(eq(7L), eq(1L), eq(FECHA), any(), any(), eq(false))).thenReturn(new ReservaCreada(creada, "Cancha 1"));
 
         mvc.perform(post("/api/v1/reservas").with(cliente()).contentType(MediaType.APPLICATION_JSON).content(CUERPO))
                 .andExpect(status().isCreated())
@@ -122,7 +123,7 @@ class ReservaControllerTest {
     @Test
     @DisplayName("dado un horario que otro cliente acaba de tomar, cuando reserva, entonces recibe 409 HORARIO_OCUPADO (RN-04)")
     void horarioOcupado() throws Exception {
-        when(reservar.reservar(eq(7L), eq(1L), eq(FECHA), any(), any())).thenThrow(new HorarioOcupadoException());
+        when(reservar.reservar(eq(7L), eq(1L), eq(FECHA), any(), any(), eq(false))).thenThrow(new HorarioOcupadoException());
 
         mvc.perform(post("/api/v1/reservas").with(cliente()).contentType(MediaType.APPLICATION_JSON).content(CUERPO))
                 .andExpect(status().isConflict())

@@ -23,6 +23,14 @@ public interface SaldoRepository {
      */
     BigDecimal acreditar(Long clienteId, Long reservaId, TipoMovimientoSaldo tipo, BigDecimal monto, Instant ahora);
 
+    /**
+     * Resta del saldo y registra el uso, solo si alcanza: el saldo nunca queda negativo (RN-10), aunque
+     * dos reservas lo usen a la vez.
+     *
+     * @return {@code false} si el saldo no alcanzaba (no se descontó nada)
+     */
+    boolean debitar(Long clienteId, Long reservaId, BigDecimal monto, Instant ahora);
+
     /** Los últimos movimientos del cliente, del más reciente al más antiguo. */
     List<MovimientoSaldo> ultimosMovimientos(Long clienteId, int cuantos);
 }

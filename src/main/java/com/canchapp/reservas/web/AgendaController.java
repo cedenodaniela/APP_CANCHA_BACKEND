@@ -40,7 +40,8 @@ public class AgendaController {
     /** Una reserva de la agenda, con el cliente y lo que hay que cobrar. */
     public record ReservaAgendaRespuesta(Long id, String inicio, String fin, EstadoReserva estado, MetodoPago metodoPago,
                                          @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal total,
-                                         String cliente, String telefono) {
+                                         String cliente, String telefono,
+                                         @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal montoAPagar) {
     }
 
     public record BloqueoAgendaRespuesta(Long id, String inicio, String fin, String motivo) {
@@ -85,7 +86,7 @@ public class AgendaController {
         Reserva r = d.reserva();
         return new ReservaAgendaRespuesta(r.getId(), new HoraDelDia(r.getMinutoInicio()).texto(),
                 new HoraDelDia(r.getMinutoFin()).texto(), r.getEstado(), r.getMetodoPago(), r.getTotal(), d.cliente(),
-                d.telefono());
+                d.telefono(), r.montoAPagar());
     }
 
     private static BloqueoAgendaRespuesta aBloqueo(Bloqueo b) {

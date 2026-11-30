@@ -7,6 +7,8 @@ import com.canchapp.notificaciones.domain.TipoAviso;
 import com.canchapp.pagos.application.CancelarReservaUseCase;
 import com.canchapp.pagos.application.CobrarEfectivoUseCase;
 import com.canchapp.pagos.domain.SaldoRepository;
+import com.canchapp.pagos.domain.TipoMovimientoSaldo;
+import com.canchapp.reservas.domain.SaldoInsuficienteException;
 import com.canchapp.pagos.application.VerificarComprobanteUseCase;
 import com.canchapp.reservas.application.ConsultarReservasUseCase;
 import com.canchapp.reservas.application.ExpirarReservasUseCase;
@@ -297,5 +299,75 @@ class ReservaConcurrenciaTest {
         // RN-10: la base de datos nunca deja el saldo negativo.
         assertThatThrownBy(() -> jdbc.update("UPDATE saldo_cliente SET saldo = saldo - 1000 WHERE cliente_id = ?", ana))
                 .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+    }
+
+    @Test
+    @DisplayName("dado un saldo de $25, cuando el cliente reserva $20 usándolo, entonces queda PAGADA y le quedan $5 (RF-11)")
+    void usarSaldoQueCubreTodo() {
+        Long ana = clientes.get(0);
+        saldos.acreditar(ana, null, TipoMovimientoSaldo.CANCELACION, new BigDecimal("25.00"), Instant.now());
+
+        Reserva r = reservar.reservar(ana, CANCHA, manana, List.of("10:00", "10:30"), MetodoPago.TRANSFERENCIA, true).reserva();
+
+        assertThat(r.getEstado()).isEqualTo(EstadoReserva.PAGADA);
+        assertThat(r.getMetodoPago()).isEqualTo(MetodoPago.SALDO_FAVOR);
+        assertThat(saldos.saldoDe(ana)).isEqualByComparingTo("5.00");
+        assertThat(saldos.ultimosMovimientos(ana, 10)).extracting(m -> m.tipo())
+                .containsExactly(TipoMovimientoSaldo.USO, TipoMovimientoSaldo.CANCELACION);
+    }
+
+    @Test
+    @DisplayName("dada una reserva vencida que usó $10 de saldo, cuando expira, entonces el saldo vuelve al cliente (RF-11, RF-13)")
+    void expirarDevuelveSaldo() {
+        Long ana = clientes.get(0);
+        saldos.acreditar(ana, null, TipoMovimientoSaldo.CANCELACION, new BigDecimal("10.00"), Instant.now());
+        Reserva vencida = reservas.guardar(Reserva.nueva(ana, CANCHA, manana, 13 * 60, 14 * 60, MetodoPago.TRANSFERENCIA,
+                new BigDecimal("20.00"), Instant.now().minus(Duration.ofMinutes(20)), 15, new BigDecimal("10.00")));
+        assertThat(saldos.debitar(ana, vencida.getId(), new BigDecimal("10.00"), Instant.now())).isTrue();
+        assertThat(saldos.saldoDe(ana)).isZero();
+
+        expirar.ejecutar();
+
+        assertThat(saldos.saldoDe(ana)).isEqualByComparingTo("10.00");
+        assertThat(saldos.ultimosMovimientos(ana, 1)).singleElement()
+                .satisfies(m -> assertThat(m.tipo()).isEqualTo(TipoMovimientoSaldo.DEVOLUCION));
+    }
+
+    @Test
+    @DisplayName("dadas dos reservas simultáneas que quieren usar el mismo saldo, cuando llegan a la vez, entonces solo una lo usa y el saldo nunca queda negativo (RN-10)")
+    void mismoSaldoAlaVez() throws Exception {
+        Long ana = clientes.get(0);
+        saldos.acreditar(ana, null, TipoMovimientoSaldo.CANCELACION, new BigDecimal("25.00"), Instant.now());
+        ExecutorService hilos = Executors.newFixedThreadPool(2);
+        CountDownLatch salida = new CountDownLatch(1);
+        List<Future<Boolean>> resultados = new ArrayList<>();
+        for (List<String> bloques : List.of(List.of("10:00", "10:30"), List.of("11:00", "11:30"))) {
+            resultados.add(hilos.submit(() -> {
+                salida.await();
+                try {
+                    reservar.reservar(ana, CANCHA, manana, bloques, MetodoPago.TRANSFERENCIA, true);
+                    return true;
+                } catch (SaldoInsuficienteException e) {
+                    return false;
+                }
+            }));
+        }
+        salida.countDown();
+        int creadas = 0;
+        for (Future<Boolean> r : resultados) {
+            if (r.get()) {
+                creadas++;
+            }
+        }
+        hilos.shutdown();
+
+        // Si las dos leyeron $25 a la vez, la segunda no pudo descontar y su reserva se deshizo; si no,
+        // la segunda usó lo que quedaba. En los dos casos no se gastó más de lo que había.
+        BigDecimal usado = jdbc.queryForObject("SELECT COALESCE(SUM(saldo_aplicado), 0) FROM reserva WHERE cliente_id = ?",
+                BigDecimal.class, ana);
+        assertThat(saldos.saldoDe(ana).signum()).isGreaterThanOrEqualTo(0);
+        assertThat(usado.add(saldos.saldoDe(ana))).isEqualByComparingTo("25.00");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM reserva WHERE cliente_id = ?", Integer.class, ana))
+                .isEqualTo(creadas);
     }
 }
