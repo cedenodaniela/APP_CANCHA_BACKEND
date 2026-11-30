@@ -25,10 +25,14 @@ import java.util.stream.Collectors;
  */
 public class ListarComprobantesPendientesUseCase {
 
-    /** Un comprobante por revisar. {@code total} es el monto que debió transferir el cliente (RN-03). */
+    /**
+     * Un comprobante por revisar. {@code total} es el monto que debió transferir el cliente (RN-03).
+     *
+     * @param cancelacionSolicitada el cliente quiso cancelar mientras esperaba (RN-11): revisar primero
+     */
     public record ComprobantePendiente(Long reservaId, String cliente, String telefono, Long canchaId, String cancha,
                                        LocalDate fecha, int minutoInicio, int minutoFin, BigDecimal total,
-                                       Instant subidoEn) {
+                                       Instant subidoEn, boolean cancelacionSolicitada) {
     }
 
     private final ReservaRepository reservas;
@@ -49,8 +53,9 @@ public class ListarComprobantesPendientesUseCase {
                 .collect(Collectors.toMap(Cancha::getId, Cancha::getNombre, (a, b) -> a));
         return reservas.buscarEnVerificacion().stream()
                 .map(r -> pendiente(r, comprobantes.buscarPorReserva(r.getId()), nombresCanchas))
-                .sorted(Comparator.comparing(ComprobantePendiente::subidoEn,
-                        Comparator.nullsLast(Comparator.naturalOrder())))
+                // Primero los que el cliente quiso cancelar (RN-11); después, del que espera más al más reciente.
+                .sorted(Comparator.comparing((ComprobantePendiente c) -> !c.cancelacionSolicitada())
+                        .thenComparing(ComprobantePendiente::subidoEn, Comparator.nullsLast(Comparator.naturalOrder())))
                 .toList();
     }
 
@@ -61,6 +66,6 @@ public class ListarComprobantesPendientesUseCase {
                 cliente.map(Usuario::getTelefono).orElse(null),
                 r.getCanchaId(), canchasPorId.getOrDefault(r.getCanchaId(), ""),
                 r.getFecha(), r.getMinutoInicio(), r.getMinutoFin(), r.getTotal(),
-                comprobante.map(Comprobante::subidoEn).orElse(null));
+                comprobante.map(Comprobante::subidoEn).orElse(null), r.isCancelacionSolicitada());
     }
 }

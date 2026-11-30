@@ -84,6 +84,10 @@ class ConsultarReservasUseCaseTest {
         assertThat(d.cancha()).isEqualTo("Cancha 1");
         assertThat(d.complejo().numeroCuenta()).isEqualTo("2201234567");
         assertThat(d.reserva().getEstado()).isEqualTo(EstadoReserva.PENDIENTE_COMPROBANTE);
+        // Mañana a las 18:00: se puede cancelar hasta las 15:00 y, como no se pagó, no vuelve nada (RF-12).
+        assertThat(d.cancelable()).isTrue();
+        assertThat(d.cancelableHasta()).isEqualTo(Instant.parse("2026-11-29T20:00:00Z"));
+        assertThat(d.saldoAlCancelar()).isZero();
         verify(reservas, never()).guardar(any());
     }
 

@@ -153,7 +153,7 @@ class ReservaControllerTest {
     @Test
     @DisplayName("dado el dueño, cuando consulta su reserva, entonces recibe la hora límite y los datos bancarios (RF-08)")
     void detalle() throws Exception {
-        when(consultar.detalle(99L, 7L, false)).thenReturn(new ReservaDetalle(pendiente(), "Cancha 1", COMPLEJO));
+        when(consultar.detalle(99L, 7L, false)).thenReturn(new ReservaDetalle(pendiente(), "Cancha 1", COMPLEJO, false, null, null));
 
         mvc.perform(get("/api/v1/reservas/99").with(cliente()))
                 .andExpect(status().isOk())
@@ -170,7 +170,7 @@ class ReservaControllerTest {
     @Test
     @DisplayName("dado un administrador, cuando consulta una reserva, entonces la ve; dado otro cliente, recibe 404")
     void detalleSegunRol() throws Exception {
-        when(consultar.detalle(99L, 1L, true)).thenReturn(new ReservaDetalle(pendiente(), "Cancha 1", COMPLEJO));
+        when(consultar.detalle(99L, 1L, true)).thenReturn(new ReservaDetalle(pendiente(), "Cancha 1", COMPLEJO, false, null, null));
         when(consultar.detalle(99L, 7L, false)).thenThrow(new ReservaNoEncontradaException());
 
         mvc.perform(get("/api/v1/reservas/99").with(administrador())).andExpect(status().isOk());
@@ -182,7 +182,7 @@ class ReservaControllerTest {
     @Test
     @DisplayName("dado un cliente con una reserva pendiente, cuando pide las reservas en curso, entonces la recibe (RF-08)")
     void enCurso() throws Exception {
-        when(consultar.enCurso(7L)).thenReturn(List.of(new ReservaDetalle(pendiente(), "Cancha 1", COMPLEJO)));
+        when(consultar.enCurso(7L)).thenReturn(List.of(new ReservaDetalle(pendiente(), "Cancha 1", COMPLEJO, false, null, null)));
 
         mvc.perform(get("/api/v1/reservas/en-curso").with(cliente()))
                 .andExpect(status().isOk())
@@ -200,7 +200,7 @@ class ReservaControllerTest {
     @Test
     @DisplayName("dado un cliente, cuando pide sus próximas reservas, entonces las recibe con su estado (RF-14)")
     void misProximas() throws Exception {
-        when(consultar.proximas(7L)).thenReturn(List.of(new ReservaDetalle(pendiente(), "Cancha 1", COMPLEJO)));
+        when(consultar.proximas(7L)).thenReturn(List.of(new ReservaDetalle(pendiente(), "Cancha 1", COMPLEJO, false, null, null)));
 
         mvc.perform(get("/api/v1/reservas/mias").param("vista", "proximas").with(cliente()))
                 .andExpect(status().isOk())
@@ -213,7 +213,7 @@ class ReservaControllerTest {
     @DisplayName("dado un cliente, cuando pide una página de su historial, entonces recibe la página y si hay más (RF-14)")
     void miHistorial() throws Exception {
         when(consultar.historial(7L, 2)).thenReturn(new ConsultarReservasUseCase.PaginaDetalles(
-                List.of(new ReservaDetalle(pendiente(), "Cancha 1", COMPLEJO)), 2, true));
+                List.of(new ReservaDetalle(pendiente(), "Cancha 1", COMPLEJO, false, null, null)), 2, true));
 
         mvc.perform(get("/api/v1/reservas/mias").param("vista", "historial").param("pagina", "2").with(cliente()))
                 .andExpect(status().isOk())

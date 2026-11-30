@@ -12,6 +12,7 @@ import org.springframework.stereotype.Repository;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -51,6 +52,11 @@ public class UserJpaAdapter implements UsuarioRepository {
     @Override
     public Optional<Usuario> findById(Long id) {
         return jpa.findById(id).map(UserJpaAdapter::aDominio);
+    }
+
+    @Override
+    public List<Usuario> findAdministradoresActivos() {
+        return jpa.findByRolAndActivoTrue(Rol.ADMINISTRADOR.name()).stream().map(UserJpaAdapter::aDominio).toList();
     }
 
     /**

@@ -2,6 +2,7 @@ package com.canchapp.usuarios.infrastructure.entity;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -14,4 +15,6 @@ public interface UserEntityRepository extends JpaRepository<UserEntity, Long> {
     boolean existsByEmail(String email);
 
     boolean existsByRol(String rol);
+
+    List<UserEntity> findByRolAndActivoTrue(String rol);
 }

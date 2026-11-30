@@ -8,7 +8,9 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.EnumSet;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Reserva de una cancha en bloques consecutivos de 30 minutos (RF-07).
@@ -52,10 +54,15 @@ public final class Reserva {
      * pisa a la primera. La maneja el adaptador de persistencia.
      */
     private final long version;
+    /**
+     * El cliente intentó cancelar mientras el comprobante estaba en verificación (RN-11). La reserva no
+     * se cancela; la marca le dice al administrador que la revise primero.
+     */
+    private final boolean cancelacionSolicitada;
 
     private Reserva(Long id, Long clienteId, Long canchaId, LocalDate fecha, int minutoInicio, int minutoFin,
                     MetodoPago metodoPago, BigDecimal total, EstadoReserva estado, Instant creadaEn,
-                    Instant venceComprobanteEn, String motivoRechazo, long version) {
+                    Instant venceComprobanteEn, String motivoRechazo, long version, boolean cancelacionSolicitada) {
         this.id = id;
         this.clienteId = clienteId;
         this.canchaId = canchaId;
@@ -69,6 +76,7 @@ public final class Reserva {
         this.venceComprobanteEn = venceComprobanteEn;
         this.motivoRechazo = motivoRechazo;
         this.version = version;
+        this.cancelacionSolicitada = cancelacionSolicitada;
     }
 
     /**
@@ -102,7 +110,7 @@ public final class Reserva {
         };
         Instant vence = metodoPago == MetodoPago.TRANSFERENCIA ? ahora.plus(Duration.ofMinutes(minutosExpiracion)) : null;
         return new Reserva(null, clienteId, canchaId, fecha, minutoInicio, minutoFin, metodoPago,
-                total.setScale(2, RoundingMode.HALF_UP), inicial, ahora, vence, null, 0L);
+                total.setScale(2, RoundingMode.HALF_UP), inicial, ahora, vence, null, 0L, false);
     }
 
     /** Reconstruye una reserva guardada, con versión 0. Lo usan las pruebas. */
@@ -118,8 +126,17 @@ public final class Reserva {
                                        int minutoFin, MetodoPago metodoPago, BigDecimal total, EstadoReserva estado,
                                        Instant creadaEn, Instant venceComprobanteEn, String motivoRechazo,
                                        long version) {
+        return reconstituir(id, clienteId, canchaId, fecha, minutoInicio, minutoFin, metodoPago, total, estado,
+                creadaEn, venceComprobanteEn, motivoRechazo, version, false);
+    }
+
+    /** Reconstruye una reserva guardada con todos sus datos. Solo lo usan los adaptadores de persistencia. */
+    public static Reserva reconstituir(Long id, Long clienteId, Long canchaId, LocalDate fecha, int minutoInicio,
+                                       int minutoFin, MetodoPago metodoPago, BigDecimal total, EstadoReserva estado,
+                                       Instant creadaEn, Instant venceComprobanteEn, String motivoRechazo,
+                                       long version, boolean cancelacionSolicitada) {
         return new Reserva(id, clienteId, canchaId, fecha, minutoInicio, minutoFin, metodoPago, total, estado,
-                creadaEn, venceComprobanteEn, motivoRechazo, version);
+                creadaEn, venceComprobanteEn, motivoRechazo, version, cancelacionSolicitada);
     }
 
     /** RN-01: bloques de 30 minutos, al menos 2, consecutivos dentro del mismo día. */
@@ -238,11 +255,10 @@ public final class Reserva {
         if (estado == EstadoReserva.EN_VERIFICACION) {
             throw new ReservaEnVerificacionException();
         }
-        if (estado != EstadoReserva.PENDIENTE_COMPROBANTE && estado != EstadoReserva.CONFIRMADA
-                && estado != EstadoReserva.PAGADA) {
+        if (!CANCELABLES.contains(estado)) {
             throw ReservaInvalidaException.transicion(estado, "cancelar");
         }
-        if (ahora.plus(Duration.ofHours(horasPlazoCancelacion)).isAfter(inicio())) {
+        if (ahora.isAfter(limiteCancelacion(horasPlazoCancelacion))) {
             throw new ReservaInvalidaException("FUERA_DE_PLAZO",
                     "Solo se puede cancelar hasta " + horasPlazoCancelacion + " horas antes del partido.",
                     ExcepcionNegocio.Tipo.CONFLICTO);
@@ -250,7 +266,41 @@ public final class Reserva {
         return con(EstadoReserva.CANCELADA, null);
     }
 
+    /**
+     * Registra que el cliente quiso cancelar mientras el comprobante estaba en verificación (RN-11). La
+     * reserva sigue {@code EN_VERIFICACION}; la marca avisa al administrador. Es idempotente.
+     *
+     * @throws ReservaInvalidaException si no está en verificación
+     */
+    public Reserva solicitarCancelacion() {
+        exigir(EstadoReserva.EN_VERIFICACION, "pedir la cancelación de");
+        return new Reserva(id, clienteId, canchaId, fecha, minutoInicio, minutoFin, metodoPago, total, estado,
+                creadaEn, venceComprobanteEn, motivoRechazo, version, true);
+    }
+
     // ------------------------------------------------------------ Consultas
+
+    /** Estados desde los que se puede cancelar (RN-09). EN_VERIFICACION no (RN-11). */
+    private static final Set<EstadoReserva> CANCELABLES = EnumSet.of(
+            EstadoReserva.PENDIENTE_COMPROBANTE, EstadoReserva.CONFIRMADA, EstadoReserva.PAGADA);
+
+    /** El último instante para cancelar: {@code horasPlazoCancelacion} antes del inicio (RN-09). */
+    public Instant limiteCancelacion(int horasPlazoCancelacion) {
+        return inicio().minus(Duration.ofHours(horasPlazoCancelacion));
+    }
+
+    /** Si el cliente puede cancelarla ahora (RN-09, RN-11). La app no calcula el plazo: lo pregunta. */
+    public boolean sePuedeCancelar(Instant ahora, int horasPlazoCancelacion) {
+        return CANCELABLES.contains(estado) && !ahora.isAfter(limiteCancelacion(horasPlazoCancelacion));
+    }
+
+    /**
+     * Lo que vuelve como saldo a favor si se cancela (RN-09, RN-10): el total si ya está pagada; si no,
+     * nada, porque no se pagó. RF-11 suma el saldo que se haya usado en la reserva.
+     */
+    public BigDecimal montoQueVuelveAlCancelar() {
+        return estado == EstadoReserva.PAGADA ? total : BigDecimal.ZERO.setScale(2);
+    }
 
     /** RN-04: si la reserva ocupa sus bloques. */
     public boolean bloqueaHorario() {
@@ -273,7 +323,7 @@ public final class Reserva {
 
     private Reserva con(EstadoReserva nuevo, String motivo) {
         return new Reserva(id, clienteId, canchaId, fecha, minutoInicio, minutoFin, metodoPago, total, nuevo,
-                creadaEn, venceComprobanteEn, motivo != null ? motivo : motivoRechazo, version);
+                creadaEn, venceComprobanteEn, motivo != null ? motivo : motivoRechazo, version, cancelacionSolicitada);
     }
 
     public Long getId() { return id; }
@@ -289,4 +339,5 @@ public final class Reserva {
     public Instant getVenceComprobanteEn() { return venceComprobanteEn; }
     public String getMotivoRechazo() { return motivoRechazo; }
     public long getVersion() { return version; }
+    public boolean isCancelacionSolicitada() { return cancelacionSolicitada; }
 }

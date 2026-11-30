@@ -1,0 +1,111 @@
+package com.canchapp.pagos.application;
+
+import com.canchapp.configuracion.domain.ConfiguracionRepository;
+import com.canchapp.horarios.domain.HoraDelDia;
+import com.canchapp.notificaciones.domain.Aviso;
+import com.canchapp.notificaciones.domain.Notificador;
+import com.canchapp.notificaciones.domain.TipoAviso;
+import com.canchapp.pagos.domain.SaldoRepository;
+import com.canchapp.pagos.domain.TipoMovimientoSaldo;
+import com.canchapp.reservas.domain.EstadoReserva;
+import com.canchapp.reservas.domain.Reserva;
+import com.canchapp.reservas.domain.ReservaEnVerificacionException;
+import com.canchapp.reservas.domain.ReservaInvalidaException;
+import com.canchapp.reservas.domain.ReservaNoEncontradaException;
+import com.canchapp.reservas.domain.ReservaRepository;
+import com.canchapp.shared.domain.Transacciones;
+import com.canchapp.usuarios.domain.Usuario;
+import com.canchapp.usuarios.domain.UsuarioRepository;
+
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.Objects;
+
+/**
+ * Cancelación de una reserva por su cliente (RF-12).
+ * <p>
+ * Hasta {@code horasPlazoCancelacion} antes del inicio, la reserva se cancela, el horario se libera y lo
+ * pagado pasa a saldo a favor (RN-09); nunca se devuelve dinero (RN-10). Cancelar y acreditar van en una
+ * sola transacción: o pasan las dos cosas o ninguna.
+ * <p>
+ * Una reserva {@code EN_VERIFICACION} no se cancela (RN-11): se marca para que el administrador la revise
+ * primero, se le avisa y el cliente recibe {@code RESERVA_EN_VERIFICACION}.
+ *
+ * @see "RN-09 · cancelación hasta 3 h antes; lo pagado pasa a saldo a favor"
+ * @see "RN-10 · no hay reembolsos en dinero"
+ * @see "RN-11 · una reserva en verificación no se cancela y se alerta al administrador"
+ */
+public class CancelarReservaUseCase {
+
+    /** La reserva cancelada, cuánto se acreditó y el saldo que quedó. */
+    public record Cancelacion(Reserva reserva, BigDecimal saldoAcreditado, BigDecimal saldoActual) {
+    }
+
+    private final ReservaRepository reservas;
+    private final SaldoRepository saldos;
+    private final ConfiguracionRepository configuracion;
+    private final UsuarioRepository usuarios;
+    private final Notificador notificador;
+    private final Transacciones transacciones;
+    private final Clock reloj;
+
+    public CancelarReservaUseCase(ReservaRepository reservas, SaldoRepository saldos, ConfiguracionRepository configuracion,
+                                  UsuarioRepository usuarios, Notificador notificador, Transacciones transacciones,
+                                  Clock reloj) {
+        this.reservas = reservas;
+        this.saldos = saldos;
+        this.configuracion = configuracion;
+        this.usuarios = usuarios;
+        this.notificador = notificador;
+        this.transacciones = transacciones;
+        this.reloj = reloj;
+    }
+
+    /**
+     * @throws ReservaNoEncontradaException   si no existe o es de otro cliente
+     * @throws ReservaEnVerificacionException si el comprobante está en verificación (RN-11)
+     * @throws ReservaInvalidaException       {@code FUERA_DE_PLAZO} si faltan menos de
+     *                                        {@code horasPlazoCancelacion} horas (RN-09), o
+     *                                        {@code TRANSICION_INVALIDA} si ya está cerrada
+     */
+    public Cancelacion ejecutar(Long reservaId, Long clienteId) {
+        Reserva reserva = reservas.buscar(reservaId)
+                .filter(r -> Objects.equals(r.getClienteId(), clienteId))
+                .orElseThrow(ReservaNoEncontradaException::new);
+        Instant ahora = reloj.instant();
+
+        if (reserva.getEstado() == EstadoReserva.EN_VERIFICACION) {
+            alertarAdministradores(reserva, ahora);
+            throw new ReservaEnVerificacionException();
+        }
+
+        Reserva cancelada = reserva.cancelar(ahora, configuracion.obtener().politica().horasPlazoCancelacion());
+        BigDecimal aSaldo = reserva.montoQueVuelveAlCancelar();
+        return transacciones.enTransaccion(() -> {
+            Reserva guardada = reservas.guardar(cancelada);
+            BigDecimal saldo = aSaldo.signum() > 0
+                    ? saldos.acreditar(clienteId, guardada.getId(), TipoMovimientoSaldo.CANCELACION, aSaldo, ahora)
+                    : saldos.saldoDe(clienteId);
+            return new Cancelacion(guardada, aSaldo, saldo);
+        });
+    }
+
+    /**
+     * Marca la reserva y avisa a cada administrador, una sola vez aunque el cliente lo intente varias
+     * veces (RN-11).
+     */
+    private void alertarAdministradores(Reserva reserva, Instant ahora) {
+        if (reserva.isCancelacionSolicitada()) {
+            return;
+        }
+        reservas.guardar(reserva.solicitarCancelacion());
+        String mensaje = "Un cliente quiere cancelar la reserva del " + reserva.getFecha() + " de "
+                + new HoraDelDia(reserva.getMinutoInicio()).texto() + " a " + new HoraDelDia(reserva.getMinutoFin()).texto()
+                + ", pero su comprobante está en verificación. Revísalo primero.";
+        for (Usuario admin : usuarios.findAdministradoresActivos()) {
+            notificador.notificar(new Aviso(admin.getId(), reserva.getId(), TipoAviso.ALERTA_CANCELACION,
+                    "Cancelación en espera", mensaje, ahora));
+        }
+    }
+}

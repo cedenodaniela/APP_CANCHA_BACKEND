@@ -282,4 +282,33 @@ class ReservaTest {
                 .containsExactlyInAnyOrder(EstadoReserva.PENDIENTE_COMPROBANTE, EstadoReserva.EN_VERIFICACION,
                         EstadoReserva.CONFIRMADA, EstadoReserva.PAGADA);
     }
+
+    @Test
+    @DisplayName("dada una reserva mañana a las 18:00, cuando se pregunta si se puede cancelar, entonces el límite es 15:00 y lo pagado vuelve solo si está pagada (RN-09)")
+    void plazoYMontoDeCancelacion() {
+        Reserva pendiente = nueva(MetodoPago.TRANSFERENCIA);
+        Instant limite = pendiente.limiteCancelacion(HORAS_CANCELACION);
+
+        assertThat(limite).isEqualTo(Instant.parse("2026-11-29T20:00:00Z"));
+        assertThat(pendiente.sePuedeCancelar(limite, HORAS_CANCELACION)).isTrue();
+        assertThat(pendiente.sePuedeCancelar(limite.plusSeconds(1), HORAS_CANCELACION)).isFalse();
+        assertThat(pendiente.montoQueVuelveAlCancelar()).isZero();
+        assertThat(pendiente.subirComprobante(AHORA).aprobarComprobante().montoQueVuelveAlCancelar())
+                .isEqualByComparingTo("37.50");
+    }
+
+    @Test
+    @DisplayName("dada una reserva en verificación, cuando el cliente quiere cancelar, entonces queda marcada pero sigue en verificación (RN-11)")
+    void cancelacionSolicitada() {
+        Reserva enVerificacion = nueva(MetodoPago.TRANSFERENCIA).subirComprobante(AHORA);
+
+        Reserva marcada = enVerificacion.solicitarCancelacion();
+
+        assertThat(marcada.getEstado()).isEqualTo(EstadoReserva.EN_VERIFICACION);
+        assertThat(marcada.isCancelacionSolicitada()).isTrue();
+        assertThat(marcada.sePuedeCancelar(AHORA, HORAS_CANCELACION)).isFalse();
+        assertThat(marcada.aprobarComprobante().isCancelacionSolicitada()).isTrue();
+        assertThatThrownBy(() -> nueva(MetodoPago.TRANSFERENCIA).solicitarCancelacion())
+                .isInstanceOf(ReservaInvalidaException.class);
+    }
 }

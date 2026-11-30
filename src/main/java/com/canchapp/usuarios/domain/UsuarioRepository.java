@@ -1,5 +1,6 @@
 package com.canchapp.usuarios.domain;
 
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -18,6 +19,9 @@ public interface UsuarioRepository {
     boolean existsByRol(Rol rol);
 
     Optional<Usuario> findById(Long id);
+
+    /** Las cuentas de administrador activas, para avisarles (RN-11). */
+    List<Usuario> findAdministradoresActivos();
 
     /** Inserta o actualiza y devuelve el usuario con su id. */
     Usuario save(Usuario usuario);
