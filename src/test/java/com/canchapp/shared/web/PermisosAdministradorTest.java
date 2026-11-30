@@ -25,6 +25,8 @@ import com.canchapp.horarios.web.TarifaController;
 import com.canchapp.pagos.application.ListarComprobantesPendientesUseCase;
 import com.canchapp.pagos.application.VerificarComprobanteUseCase;
 import com.canchapp.pagos.web.VerificacionController;
+import com.canchapp.reservas.application.ConsultarAgendaUseCase;
+import com.canchapp.reservas.web.AgendaController;
 import com.canchapp.shared.infrastructure.seguridad.ConfiguracionSeguridad;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -57,7 +59,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * no pasa desapercibido.
  */
 @WebMvcTest(controllers = {ConfiguracionController.class, CanchaController.class, HorarioController.class,
-        TarifaController.class, BloqueoController.class, VerificacionController.class})
+        TarifaController.class, BloqueoController.class, VerificacionController.class,
+        AgendaController.class})
 @Import(ConfiguracionSeguridad.class)
 @TestPropertySource(properties = "canchapp.seguridad.jwt-secreto=clave-de-prueba-de-al-menos-32-caracteres!!")
 @DisplayName("Permisos de los endpoints del administrador (RNF-02)")
@@ -85,6 +88,7 @@ class PermisosAdministradorTest {
     @MockBean private EliminarBloqueoUseCase eliminarBloqueo;
     @MockBean private ListarComprobantesPendientesUseCase listarComprobantesPendientes;
     @MockBean private VerificarComprobanteUseCase verificarComprobante;
+    @MockBean private ConsultarAgendaUseCase consultarAgenda;
 
     /** Cada endpoint que solo puede usar el administrador. */
     static Stream<String> endpointsDeAdministrador() {
@@ -103,7 +107,8 @@ class PermisosAdministradorTest {
                 "DELETE /api/v1/bloqueos/1",
                 "GET /api/v1/comprobantes/pendientes",
                 "POST /api/v1/reservas/1/aprobar",
-                "POST /api/v1/reservas/1/rechazar");
+                "POST /api/v1/reservas/1/rechazar",
+                "GET /api/v1/agenda");
     }
 
     private static MockHttpServletRequestBuilder solicitud(String endpoint) {

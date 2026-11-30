@@ -8,6 +8,7 @@ import com.canchapp.horarios.domain.TarifaRepository;
 import com.canchapp.notificaciones.domain.Notificador;
 import com.canchapp.reservas.application.AvisarExpiracionUseCase;
 import com.canchapp.reservas.application.CompletarReservasUseCase;
+import com.canchapp.reservas.application.ConsultarAgendaUseCase;
 import com.canchapp.reservas.application.ConsultarDisponibilidadUseCase;
 import com.canchapp.reservas.application.ExpirarReservasUseCase;
 import com.canchapp.reservas.application.RecordarPartidoUseCase;
@@ -15,6 +16,7 @@ import com.canchapp.reservas.application.ConsultarReservasUseCase;
 import com.canchapp.reservas.application.ReservarCanchaUseCase;
 import com.canchapp.reservas.domain.DevolucionSaldo;
 import com.canchapp.reservas.domain.ReservaRepository;
+import com.canchapp.usuarios.domain.UsuarioRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -87,5 +89,12 @@ public class ConfiguracionReservas {
     @Bean
     public CompletarReservasUseCase completarReservasUseCase(ReservaRepository reservas, Clock reloj) {
         return new CompletarReservasUseCase(reservas, reloj);
+    }
+
+    @Bean
+    public ConsultarAgendaUseCase consultarAgendaUseCase(ReservaRepository reservas, CanchaRepository canchas,
+                                                         BloqueoRepository bloqueos, UsuarioRepository usuarios,
+                                                         Clock reloj) {
+        return new ConsultarAgendaUseCase(reservas, canchas, bloqueos, usuarios, reloj);
     }
 }
