@@ -85,7 +85,8 @@ public class ReservaController {
                                           String fin, EstadoReserva estado, MetodoPago metodoPago,
                                           @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal total,
                                           Instant venceComprobanteEn, String motivoRechazo,
-                                          DatosBancarios datosBancarios) {
+                                          DatosBancarios datosBancarios, boolean cancelable, Instant cancelableHasta,
+                                          @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal saldoAlCancelar) {
     }
 
     private final ReservarCanchaUseCase reservar;
@@ -183,7 +184,8 @@ public class ReservaController {
         return new ReservaDetalleRespuesta(r.getId(), r.getCanchaId(), d.cancha(), r.getFecha(),
                 texto(r.getMinutoInicio()), texto(r.getMinutoFin()), r.getEstado(), r.getMetodoPago(), r.getTotal(),
                 r.getVenceComprobanteEn(), r.getMotivoRechazo(),
-                new DatosBancarios(c.banco(), c.tipoCuenta(), c.numeroCuenta(), c.titularCuenta()));
+                new DatosBancarios(c.banco(), c.tipoCuenta(), c.numeroCuenta(), c.titularCuenta()),
+                d.cancelable(), d.cancelableHasta(), d.saldoAlCancelar());
     }
 
     /** El id del usuario es el {@code sub} del JWT. */

@@ -4,7 +4,9 @@ import com.canchapp.canchas.domain.ReservasActivasDeCancha;
 import com.canchapp.notificaciones.domain.Aviso;
 import com.canchapp.notificaciones.domain.Notificador;
 import com.canchapp.notificaciones.domain.TipoAviso;
+import com.canchapp.pagos.application.CancelarReservaUseCase;
 import com.canchapp.pagos.application.CobrarEfectivoUseCase;
+import com.canchapp.pagos.domain.SaldoRepository;
 import com.canchapp.pagos.application.VerificarComprobanteUseCase;
 import com.canchapp.reservas.application.ConsultarReservasUseCase;
 import com.canchapp.reservas.application.ExpirarReservasUseCase;
@@ -87,6 +89,10 @@ class ReservaConcurrenciaTest {
     @Autowired
     private CobrarEfectivoUseCase cobrarEfectivo;
     @Autowired
+    private CancelarReservaUseCase cancelarReserva;
+    @Autowired
+    private SaldoRepository saldos;
+    @Autowired
     private Notificador notificador;
     @Autowired
     private JdbcTemplate jdbc;
@@ -97,6 +103,8 @@ class ReservaConcurrenciaTest {
     @BeforeEach
     void preparar() {
         jdbc.update("DELETE FROM aviso");
+        jdbc.update("DELETE FROM movimiento_saldo");
+        jdbc.update("DELETE FROM saldo_cliente");
         jdbc.update("DELETE FROM reserva");
         jdbc.update("DELETE FROM usuario WHERE email LIKE 'concurrencia%'");
         clientes.clear();
@@ -266,5 +274,28 @@ class ReservaConcurrenciaTest {
                 .hasMessage("Por una inasistencia anterior, solo puedes reservar pagando por transferencia.");
         assertThat(reservar.reservar(ana, CANCHA, manana, List.of("17:00", "17:30"), MetodoPago.TRANSFERENCIA)
                 .reserva().getEstado()).isEqualTo(EstadoReserva.PENDIENTE_COMPROBANTE);
+    }
+
+    @Test
+    @DisplayName("dada una reserva pagada, cuando el cliente la cancela, entonces el horario se libera y el total queda como saldo; una segunda cancelación no acredita otra vez (RF-12)")
+    void cancelarPagada() {
+        Long ana = clientes.get(0);
+        Reserva r = reservar.reservar(ana, CANCHA, manana, List.of("18:00", "18:30"), MetodoPago.EFECTIVO).reserva();
+        Reserva pagada = cobrarEfectivo.registrarPago(r.getId());
+
+        CancelarReservaUseCase.Cancelacion c = cancelarReserva.ejecutar(pagada.getId(), ana);
+
+        assertThat(c.reserva().getEstado()).isEqualTo(EstadoReserva.CANCELADA);
+        assertThat(c.saldoAcreditado()).isEqualByComparingTo(pagada.getTotal());
+        assertThat(saldos.saldoDe(ana)).isEqualByComparingTo(pagada.getTotal());
+        assertThat(saldos.ultimosMovimientos(ana, 10)).singleElement()
+                .satisfies(m -> assertThat(m.reservaId()).isEqualTo(pagada.getId()));
+        assertThat(reservas.minutosOcupados(CANCHA, manana)).doesNotContain(18 * 60, 18 * 60 + 30);
+        assertThatThrownBy(() -> cancelarReserva.ejecutar(pagada.getId(), ana))
+                .hasFieldOrPropertyWithValue("codigo", "TRANSICION_INVALIDA");
+        assertThat(saldos.saldoDe(ana)).isEqualByComparingTo(pagada.getTotal());
+        // RN-10: la base de datos nunca deja el saldo negativo.
+        assertThatThrownBy(() -> jdbc.update("UPDATE saldo_cliente SET saldo = saldo - 1000 WHERE cliente_id = ?", ana))
+                .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
     }
 }

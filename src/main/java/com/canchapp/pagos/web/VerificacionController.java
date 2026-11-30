@@ -34,7 +34,7 @@ public class VerificacionController {
     public record ComprobantePendienteRespuesta(Long reservaId, String cliente, String telefono, Long canchaId,
                                                 String cancha, LocalDate fecha, String inicio, String fin,
                                                 @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal total,
-                                                Instant subidoEn) {
+                                                Instant subidoEn, boolean cancelacionSolicitada) {
     }
 
     /** Motivo del rechazo, obligatorio (RN-06). */
@@ -82,6 +82,6 @@ public class VerificacionController {
     private static ComprobantePendienteRespuesta aRespuesta(ComprobantePendiente c) {
         return new ComprobantePendienteRespuesta(c.reservaId(), c.cliente(), c.telefono(), c.canchaId(), c.cancha(),
                 c.fecha(), new HoraDelDia(c.minutoInicio()).texto(), new HoraDelDia(c.minutoFin()).texto(), c.total(),
-                c.subidoEn());
+                c.subidoEn(), c.cancelacionSolicitada());
     }
 }

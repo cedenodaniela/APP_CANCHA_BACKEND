@@ -60,6 +60,25 @@
         },
         "type" : "object"
       },
+      "CancelacionRespuesta" : {
+        "properties" : {
+          "estado" : {
+            "enum" : [ "PENDIENTE_COMPROBANTE", "EN_VERIFICACION", "CONFIRMADA", "PAGADA", "COMPLETADA", "EXPIRADA", "RECHAZADA", "NO_ASISTIO", "CANCELADA" ],
+            "type" : "string"
+          },
+          "reservaId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "saldo" : {
+            "type" : "number"
+          },
+          "saldoAcreditado" : {
+            "type" : "number"
+          }
+        },
+        "type" : "object"
+      },
       "CanchaAgendaRespuesta" : {
         "properties" : {
           "activa" : {
@@ -133,6 +152,9 @@
       },
       "ComprobantePendienteRespuesta" : {
         "properties" : {
+          "cancelacionSolicitada" : {
+            "type" : "boolean"
+          },
           "cancha" : {
             "type" : "string"
           },
@@ -378,6 +400,29 @@
         },
         "type" : "object"
       },
+      "MovimientoRespuesta" : {
+        "properties" : {
+          "fecha" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "monto" : {
+            "type" : "number"
+          },
+          "reservaId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "suma" : {
+            "type" : "boolean"
+          },
+          "tipo" : {
+            "enum" : [ "CANCELACION", "USO", "DEVOLUCION" ],
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "OpcionPagoRespuesta" : {
         "properties" : {
           "disponible" : {
@@ -471,6 +516,13 @@
       },
       "ReservaDetalleRespuesta" : {
         "properties" : {
+          "cancelable" : {
+            "type" : "boolean"
+          },
+          "cancelableHasta" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
           "cancha" : {
             "type" : "string"
           },
@@ -505,6 +557,9 @@
           },
           "motivoRechazo" : {
             "type" : "string"
+          },
+          "saldoAlCancelar" : {
+            "type" : "number"
           },
           "total" : {
             "type" : "number"
@@ -583,6 +638,20 @@
         "properties" : {
           "mensaje" : {
             "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "SaldoRespuesta" : {
+        "properties" : {
+          "movimientos" : {
+            "items" : {
+              "$ref" : "#/components/schemas/MovimientoRespuesta"
+            },
+            "type" : "array"
+          },
+          "saldo" : {
+            "type" : "number"
           }
         },
         "type" : "object"
@@ -1535,6 +1604,33 @@
         "tags" : [ "verificacion-controller" ]
       }
     },
+    "/api/v1/reservas/{id}/cancelar" : {
+      "post" : {
+        "operationId" : "cancelar",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CancelacionRespuesta"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "saldo-controller" ]
+      }
+    },
     "/api/v1/reservas/{id}/comprobante" : {
       "get" : {
         "operationId" : "obtener",
@@ -1693,6 +1789,24 @@
           }
         },
         "tags" : [ "verificacion-controller" ]
+      }
+    },
+    "/api/v1/saldo" : {
+      "get" : {
+        "operationId" : "saldo",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SaldoRespuesta"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "saldo-controller" ]
       }
     },
     "/api/v1/tarifas" : {

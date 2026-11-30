@@ -65,6 +65,10 @@ public class ReservaEntity {
     @Column(name = "version", nullable = false)
     private Long version;
 
+    /** El cliente intentó cancelar mientras estaba en verificación (V10, RN-11). */
+    @Column(name = "cancelacion_solicitada", nullable = false)
+    private boolean cancelacionSolicitada;
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
     public Long getClienteId() { return clienteId; }
@@ -91,4 +95,6 @@ public class ReservaEntity {
     public void setMotivoRechazo(String motivoRechazo) { this.motivoRechazo = motivoRechazo; }
     public Long getVersion() { return version; }
     public void setVersion(Long version) { this.version = version; }
+    public boolean isCancelacionSolicitada() { return cancelacionSolicitada; }
+    public void setCancelacionSolicitada(boolean cancelacionSolicitada) { this.cancelacionSolicitada = cancelacionSolicitada; }
 }

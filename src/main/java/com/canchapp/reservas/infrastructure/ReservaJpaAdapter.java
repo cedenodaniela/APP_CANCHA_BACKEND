@@ -160,7 +160,8 @@ public class ReservaJpaAdapter implements ReservaRepository {
     static Reserva aDominio(ReservaEntity e) {
         return Reserva.reconstituir(e.getId(), e.getClienteId(), e.getCanchaId(), e.getFecha(), e.getInicioMinutos(),
                 e.getFinMinutos(), e.getMetodoPago(), e.getTotal(), e.getEstado(), aInstante(e.getFechaCreacion()),
-                aInstante(e.getVenceComprobante()), e.getMotivoRechazo(), e.getVersion() == null ? 0L : e.getVersion());
+                aInstante(e.getVenceComprobante()), e.getMotivoRechazo(), e.getVersion() == null ? 0L : e.getVersion(),
+                e.isCancelacionSolicitada());
     }
 
     static ReservaEntity aEntidad(Reserva r) {
@@ -177,6 +178,7 @@ public class ReservaJpaAdapter implements ReservaRepository {
         e.setFechaCreacion(aFecha(r.getCreadaEn()));
         e.setVenceComprobante(aFecha(r.getVenceComprobanteEn()));
         e.setMotivoRechazo(r.getMotivoRechazo());
+        e.setCancelacionSolicitada(r.isCancelacionSolicitada());
         // Una reserva nueva no lleva versión: la pone Hibernate al insertarla.
         e.setVersion(r.getId() == null ? null : r.getVersion());
         return e;

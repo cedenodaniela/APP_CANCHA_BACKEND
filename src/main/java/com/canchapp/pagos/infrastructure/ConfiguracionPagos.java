@@ -2,13 +2,18 @@ package com.canchapp.pagos.infrastructure;
 
 import com.canchapp.canchas.domain.CanchaRepository;
 import com.canchapp.notificaciones.domain.Notificador;
+import com.canchapp.configuracion.domain.ConfiguracionRepository;
+import com.canchapp.pagos.application.CancelarReservaUseCase;
 import com.canchapp.pagos.application.CobrarEfectivoUseCase;
+import com.canchapp.pagos.application.ConsultarSaldoUseCase;
 import com.canchapp.pagos.application.ListarComprobantesPendientesUseCase;
 import com.canchapp.pagos.application.ObtenerComprobanteUseCase;
 import com.canchapp.pagos.application.VerificarComprobanteUseCase;
 import com.canchapp.pagos.application.SubirComprobanteUseCase;
 import com.canchapp.pagos.domain.ComprobanteRepository;
+import com.canchapp.pagos.domain.SaldoRepository;
 import com.canchapp.reservas.domain.ReservaRepository;
+import com.canchapp.shared.domain.Transacciones;
 import com.canchapp.shared.domain.imagenes.AlmacenamientoImagenes;
 import com.canchapp.shared.domain.imagenes.ConvertidorWebp;
 import com.canchapp.usuarios.domain.UsuarioRepository;
@@ -55,5 +60,17 @@ public class ConfiguracionPagos {
     @Bean
     public CobrarEfectivoUseCase cobrarEfectivoUseCase(ReservaRepository reservas) {
         return new CobrarEfectivoUseCase(reservas);
+    }
+
+    @Bean
+    public CancelarReservaUseCase cancelarReservaUseCase(ReservaRepository reservas, SaldoRepository saldos,
+                                                         ConfiguracionRepository configuracion, UsuarioRepository usuarios,
+                                                         Notificador notificador, Transacciones transacciones, Clock reloj) {
+        return new CancelarReservaUseCase(reservas, saldos, configuracion, usuarios, notificador, transacciones, reloj);
+    }
+
+    @Bean
+    public ConsultarSaldoUseCase consultarSaldoUseCase(SaldoRepository saldos) {
+        return new ConsultarSaldoUseCase(saldos);
     }
 }

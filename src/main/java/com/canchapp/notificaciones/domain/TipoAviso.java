@@ -11,5 +11,10 @@ public enum TipoAviso {
     /** El plazo del comprobante venció: la reserva expiró y el horario quedó libre (RF-13). Una vez por reserva. */
     RESERVA_EXPIRADA,
     /** Recordatorio antes del partido (RF-13). Una vez por reserva. */
-    RECORDATORIO_PARTIDO
+    RECORDATORIO_PARTIDO,
+    /**
+     * Para el administrador: un cliente quiso cancelar una reserva cuyo comprobante está en verificación
+     * (RN-11). Hay que revisarlo primero.
+     */
+    ALERTA_CANCELACION
 }

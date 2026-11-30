@@ -3,6 +3,7 @@ package com.canchapp.reservas.application;
 import com.canchapp.canchas.domain.Cancha;
 import com.canchapp.canchas.domain.CanchaRepository;
 import com.canchapp.configuracion.domain.Complejo;
+import com.canchapp.configuracion.domain.ConfiguracionComplejo;
 import com.canchapp.configuracion.domain.ConfiguracionRepository;
 import com.canchapp.reservas.domain.EstadoReserva;
 import com.canchapp.reservas.domain.PaginaReservas;
@@ -11,6 +12,7 @@ import com.canchapp.reservas.domain.ReservaInvalidaException;
 import com.canchapp.reservas.domain.ReservaNoEncontradaException;
 import com.canchapp.reservas.domain.ReservaRepository;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
@@ -34,8 +36,12 @@ import java.util.Objects;
  */
 public class ConsultarReservasUseCase {
 
-    /** Una reserva con el nombre de su cancha y los datos bancarios para transferir. */
-    public record ReservaDetalle(Reserva reserva, String cancha, Complejo complejo) {
+    /**
+     * Una reserva con el nombre de su cancha, los datos bancarios para transferir y si se puede cancelar
+     * (RF-12): hasta cuándo y cuánto volvería al saldo. La app no calcula el plazo ni el monto.
+     */
+    public record ReservaDetalle(Reserva reserva, String cancha, Complejo complejo, boolean cancelable,
+                                 Instant cancelableHasta, BigDecimal saldoAlCancelar) {
     }
 
     /** Una página del historial (RF-14). */
@@ -113,6 +119,11 @@ public class ConsultarReservasUseCase {
 
     private ReservaDetalle conDatos(Reserva reserva) {
         String cancha = canchas.findById(reserva.getCanchaId()).map(Cancha::getNombre).orElse("");
-        return new ReservaDetalle(reserva, cancha, configuracion.obtener().complejo());
+        ConfiguracionComplejo config = configuracion.obtener();
+        int horas = config.politica().horasPlazoCancelacion();
+        boolean cancelable = reserva.sePuedeCancelar(reloj.instant(), horas);
+        return new ReservaDetalle(reserva, cancha, config.complejo(), cancelable,
+                cancelable ? reserva.limiteCancelacion(horas) : null,
+                cancelable ? reserva.montoQueVuelveAlCancelar() : null);
     }
 }
