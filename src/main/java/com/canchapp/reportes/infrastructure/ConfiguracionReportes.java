@@ -3,9 +3,11 @@ package com.canchapp.reportes.infrastructure;
 import com.canchapp.canchas.domain.CanchaRepository;
 import com.canchapp.horarios.domain.BloqueoRepository;
 import com.canchapp.horarios.domain.HorarioRepository;
+import com.canchapp.horarios.domain.TarifaRepository;
 import com.canchapp.pagos.domain.SaldoRepository;
 import com.canchapp.reportes.application.GenerarReporteUseCase;
 import com.canchapp.reservas.domain.ReservaRepository;
+import com.canchapp.usuarios.domain.UsuarioRepository;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -18,7 +20,8 @@ public class ConfiguracionReportes {
     @Bean
     public GenerarReporteUseCase generarReporteUseCase(ReservaRepository reservas, CanchaRepository canchas,
                                                        HorarioRepository horarios, BloqueoRepository bloqueos,
+                                                       TarifaRepository tarifas, UsuarioRepository usuarios,
                                                        SaldoRepository saldos, Clock reloj) {
-        return new GenerarReporteUseCase(reservas, canchas, horarios, bloqueos, saldos, reloj);
+        return new GenerarReporteUseCase(reservas, canchas, horarios, bloqueos, tarifas, usuarios, saldos, reloj);
     }
 }

@@ -372,6 +372,20 @@
         },
         "type" : "object"
       },
+      "FranjaRespuesta" : {
+        "properties" : {
+          "fin" : {
+            "type" : "string"
+          },
+          "inicio" : {
+            "type" : "string"
+          },
+          "ocupacion" : {
+            "$ref" : "#/components/schemas/OcupacionRespuesta"
+          }
+        },
+        "type" : "object"
+      },
       "HorarioDto" : {
         "properties" : {
           "dias" : {
@@ -379,6 +393,25 @@
               "$ref" : "#/components/schemas/DiaDto"
             },
             "type" : "array"
+          }
+        },
+        "type" : "object"
+      },
+      "InasistenteRespuesta" : {
+        "properties" : {
+          "clienteId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "inasistencias" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "nombre" : {
+            "type" : "string"
+          },
+          "telefono" : {
+            "type" : "string"
           }
         },
         "type" : "object"
@@ -550,6 +583,12 @@
             "format" : "date",
             "type" : "string"
           },
+          "inasistentes" : {
+            "items" : {
+              "$ref" : "#/components/schemas/InasistenteRespuesta"
+            },
+            "type" : "array"
+          },
           "ingresos" : {
             "$ref" : "#/components/schemas/IngresosRespuesta"
           },
@@ -565,6 +604,12 @@
           "porDia" : {
             "items" : {
               "$ref" : "#/components/schemas/DiaRespuesta"
+            },
+            "type" : "array"
+          },
+          "porFranja" : {
+            "items" : {
+              "$ref" : "#/components/schemas/FranjaRespuesta"
             },
             "type" : "array"
           },

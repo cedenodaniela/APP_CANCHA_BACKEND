@@ -15,15 +15,19 @@ import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.List;
 
-/** Reportes del administrador (RF-17): ocupación, ingresos, cancelaciones e inasistencias. Solo el administrador. */
+/**
+ * Reportes del administrador (RF-17): ocupación por cancha y franja, ingresos, cancelaciones e inasistencias
+ * con la lista de clientes. Solo el administrador.
+ */
 @RestController
 @RequestMapping("/api/v1/reportes")
 @PreAuthorize("hasRole('ADMINISTRADOR')")
 public class ReporteController {
 
     public record ReporteRespuesta(LocalDate desde, LocalDate hasta, OcupacionRespuesta ocupacion,
-                                   List<CanchaRespuesta> porCancha, IngresosRespuesta ingresos,
-                                   ReservasRespuesta reservas, List<DiaRespuesta> porDia) {
+                                   List<CanchaRespuesta> porCancha, List<FranjaRespuesta> porFranja,
+                                   IngresosRespuesta ingresos, ReservasRespuesta reservas, List<DiaRespuesta> porDia,
+                                   List<InasistenteRespuesta> inasistentes) {
     }
 
     public record OcupacionRespuesta(@JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal horasDisponibles,
@@ -31,7 +35,15 @@ public class ReporteController {
                                      @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal porcentaje) {
     }
 
-    public record CanchaRespuesta(Long id, String nombre, OcupacionRespuesta ocupacion) {
+    public record CanchaRespuesta(Long id, String nombre, OcupacionRespuesta ocupacion, List<FranjaRespuesta> porFranja) {
+    }
+
+    /** Ocupación de una franja de las tarifas («HH:mm»). */
+    public record FranjaRespuesta(String inicio, String fin, OcupacionRespuesta ocupacion) {
+    }
+
+    /** Un cliente que no llegó a una o más reservas del rango (RN-08). */
+    public record InasistenteRespuesta(Long clienteId, String nombre, String telefono, int inasistencias) {
     }
 
     /** {@code cobrado} = transferencias + efectivo; el saldo a favor aplicado va aparte. */
@@ -83,13 +95,21 @@ public class ReporteController {
         return new OcupacionRespuesta(o.horasDisponibles(), o.horasReservadas(), o.porcentaje());
     }
 
+    private static List<FranjaRespuesta> aFranjas(List<GenerarReporteUseCase.OcupacionFranja> franjas) {
+        return franjas.stream().map(f -> new FranjaRespuesta(f.inicio(), f.fin(), aOcupacion(f.ocupacion()))).toList();
+    }
+
     private static ReporteRespuesta aRespuesta(Reporte r) {
         return new ReporteRespuesta(r.desde(), r.hasta(), aOcupacion(r.ocupacion()),
-                r.porCancha().stream().map(c -> new CanchaRespuesta(c.canchaId(), c.nombre(), aOcupacion(c.ocupacion()))).toList(),
+                r.porCancha().stream().map(c -> new CanchaRespuesta(c.canchaId(), c.nombre(), aOcupacion(c.ocupacion()),
+                        aFranjas(c.porFranja()))).toList(),
+                aFranjas(r.porFranja()),
                 new IngresosRespuesta(r.ingresos().transferencias(), r.ingresos().efectivo(), r.ingresos().cobrado(),
                         r.ingresos().saldoAplicado()),
                 new ReservasRespuesta(r.reservas().pagadas(), r.reservas().canceladas(), r.reservas().saldoPorCancelaciones(),
                         r.reservas().expiradas(), r.reservas().rechazadas(), r.reservas().inasistencias()),
-                r.porDia().stream().map(d -> new DiaRespuesta(d.fecha(), d.horasReservadas(), d.cobrado())).toList());
+                r.porDia().stream().map(d -> new DiaRespuesta(d.fecha(), d.horasReservadas(), d.cobrado())).toList(),
+                r.inasistentes().stream().map(i -> new InasistenteRespuesta(i.clienteId(), i.nombre(), i.telefono(),
+                        i.inasistencias())).toList());
     }
 }

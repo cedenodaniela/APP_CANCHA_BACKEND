@@ -8,6 +8,8 @@ import com.canchapp.horarios.domain.HoraDelDia;
 import com.canchapp.horarios.domain.HorarioDia;
 import com.canchapp.horarios.domain.HorarioRepository;
 import com.canchapp.horarios.domain.HorarioSemanal;
+import com.canchapp.horarios.domain.Tarifa;
+import com.canchapp.horarios.domain.TarifaRepository;
 import com.canchapp.pagos.domain.SaldoRepository;
 import com.canchapp.pagos.domain.TipoMovimientoSaldo;
 import com.canchapp.reportes.application.GenerarReporteUseCase.Reporte;
@@ -16,6 +18,9 @@ import com.canchapp.reservas.domain.MetodoPago;
 import com.canchapp.reservas.domain.Reserva;
 import com.canchapp.reservas.domain.ReservaInvalidaException;
 import com.canchapp.reservas.domain.ReservaRepository;
+import com.canchapp.usuarios.domain.Rol;
+import com.canchapp.usuarios.domain.Usuario;
+import com.canchapp.usuarios.domain.UsuarioRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -27,7 +32,9 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -54,6 +61,15 @@ class GenerarReporteUseCaseTest {
         bloqueos = mock(BloqueoRepository.class);
         CanchaRepository canchas = mock(CanchaRepository.class);
         HorarioRepository horarios = mock(HorarioRepository.class);
+        TarifaRepository tarifas = mock(TarifaRepository.class);
+        UsuarioRepository usuarios = mock(UsuarioRepository.class);
+        // Las franjas del complejo: de día (10:00–18:00) y de noche (18:00–24:00), todos los días.
+        EnumSet<DayOfWeek> todos = EnumSet.allOf(DayOfWeek.class);
+        when(tarifas.findAll()).thenReturn(List.of(
+                Tarifa.de(1L, todos, new HoraDelDia(600), new HoraDelDia(1080), new BigDecimal("20.00")),
+                Tarifa.de(2L, todos, new HoraDelDia(1080), new HoraDelDia(1440), new BigDecimal("25.00"))));
+        when(usuarios.findById(7L)).thenReturn(Optional.of(Usuario.reconstituir(7L, "Ana", "Mera", "ana@correo.com",
+                "0991234567", "HASH", Rol.CLIENTE, true, AHORA, AHORA)));
         when(canchas.findActivas()).thenReturn(List.of(
                 Cancha.reconstituir(1L, "Cancha 1", "Sintético", 30, 50, null, true, AHORA, AHORA),
                 Cancha.reconstituir(2L, "Cancha 2", "Sintético", 30, 50, null, true, AHORA, AHORA)));
@@ -62,13 +78,18 @@ class GenerarReporteUseCaseTest {
                 .map(d -> new HorarioDia(d, true, new HoraDelDia(600), new HoraDelDia(1440))).toList()));
         when(bloqueos.findDesde(any())).thenReturn(List.of());
         when(saldos.totalPorReservas(eq(TipoMovimientoSaldo.CANCELACION), any())).thenReturn(new BigDecimal("25.00"));
-        generar = new GenerarReporteUseCase(reservas, canchas, horarios, bloqueos, saldos,
+        generar = new GenerarReporteUseCase(reservas, canchas, horarios, bloqueos, tarifas, usuarios, saldos,
                 Clock.fixed(AHORA, ZoneId.of("America/Guayaquil")));
     }
 
     private static Reserva reserva(long id, long cancha, int horas, EstadoReserva estado, MetodoPago metodo, String total,
                                    String saldo) {
-        return Reserva.reconstituir(id, 7L, cancha, HOY, 600, 600 + horas * 60, metodo, new BigDecimal(total), estado,
+        return reserva(id, cancha, 600, 600 + horas * 60, estado, metodo, total, saldo);
+    }
+
+    private static Reserva reserva(long id, long cancha, int inicio, int fin, EstadoReserva estado, MetodoPago metodo,
+                                   String total, String saldo) {
+        return Reserva.reconstituir(id, 7L, cancha, HOY, inicio, fin, metodo, new BigDecimal(total), estado,
                 AHORA, null, null, 0L, false, new BigDecimal(saldo));
     }
 
@@ -104,6 +125,31 @@ class GenerarReporteUseCaseTest {
             assertThat(d.horasReservadas()).isEqualByComparingTo("5.0");
             assertThat(d.cobrado()).isEqualByComparingTo("50.00");
         });
+        assertThat(r.inasistentes()).singleElement().satisfies(c -> {
+            assertThat(c.nombre()).isEqualTo("Ana Mera");
+            assertThat(c.telefono()).isEqualTo("0991234567");
+            assertThat(c.inasistencias()).isEqualTo(1);
+        });
+    }
+
+    @Test
+    @DisplayName("dada una reserva de 17:30 a 18:30, cuando se pide el reporte, entonces media hora cuenta en cada franja")
+    void ocupacionPorFranja() {
+        when(reservas.buscarPorEstadosEntre(any(), any(), any())).thenReturn(List.of(
+                reserva(1, 1, 1050, 1110, EstadoReserva.CONFIRMADA, MetodoPago.EFECTIVO, "22.50", "0")));
+
+        Reporte r = generar.ejecutar(HOY, HOY);
+
+        // De día: 2 canchas × 8 h = 16 h, reservada 0,5 h. De noche: 2 × 6 h = 12 h, reservada 0,5 h.
+        assertThat(r.porFranja()).hasSize(2);
+        assertThat(r.porFranja().get(0).inicio()).isEqualTo("10:00");
+        assertThat(r.porFranja().get(0).ocupacion().horasDisponibles()).isEqualByComparingTo("16.0");
+        assertThat(r.porFranja().get(0).ocupacion().porcentaje()).isEqualByComparingTo("3.1");
+        assertThat(r.porFranja().get(1).fin()).isEqualTo("24:00");
+        assertThat(r.porFranja().get(1).ocupacion().horasDisponibles()).isEqualByComparingTo("12.0");
+        assertThat(r.porFranja().get(1).ocupacion().porcentaje()).isEqualByComparingTo("4.2");
+        assertThat(r.porCancha().get(0).porFranja().get(0).ocupacion().porcentaje()).isEqualByComparingTo("6.3");
+        assertThat(r.porCancha().get(1).porFranja().get(1).ocupacion().horasReservadas()).isEqualByComparingTo("0.0");
     }
 
     @Test

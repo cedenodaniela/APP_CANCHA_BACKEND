@@ -1,11 +1,13 @@
 package com.canchapp.reportes.web;
 
 import com.canchapp.reportes.application.GenerarReporteUseCase;
+import com.canchapp.reportes.application.GenerarReporteUseCase.ClienteInasistente;
 import com.canchapp.reportes.application.GenerarReporteUseCase.Conteos;
 import com.canchapp.reportes.application.GenerarReporteUseCase.Dia;
 import com.canchapp.reportes.application.GenerarReporteUseCase.Ingresos;
 import com.canchapp.reportes.application.GenerarReporteUseCase.Ocupacion;
 import com.canchapp.reportes.application.GenerarReporteUseCase.OcupacionCancha;
+import com.canchapp.reportes.application.GenerarReporteUseCase.OcupacionFranja;
 import com.canchapp.reportes.application.GenerarReporteUseCase.Reporte;
 import com.canchapp.shared.infrastructure.seguridad.ConfiguracionSeguridad;
 import org.junit.jupiter.api.DisplayName;
@@ -47,10 +49,12 @@ class ReporteControllerTest {
     void reporte() throws Exception {
         Ocupacion o = new Ocupacion(new BigDecimal("28.0"), new BigDecimal("5.0"), new BigDecimal("17.9"));
         when(generar.ejecutar(HOY.minusDays(6), HOY)).thenReturn(new Reporte(HOY.minusDays(6), HOY, o,
-                List.of(new OcupacionCancha(1L, "Cancha 1", o)),
+                List.of(new OcupacionCancha(1L, "Cancha 1", o, List.of(new OcupacionFranja("10:00", "18:00", o)))),
+                List.of(new OcupacionFranja("10:00", "18:00", o)),
                 new Ingresos(new BigDecimal("30.00"), new BigDecimal("20.00"), new BigDecimal("50.00"), new BigDecimal("10.00")),
                 new Conteos(2, 1, new BigDecimal("25.00"), 1, 0, 1),
-                List.of(new Dia(HOY, new BigDecimal("5.0"), new BigDecimal("50.00")))));
+                List.of(new Dia(HOY, new BigDecimal("5.0"), new BigDecimal("50.00"))),
+                List.of(new ClienteInasistente(7L, "Ana Mera", "0991234567", 1))));
 
         mvc.perform(get("/api/v1/reportes").param("desde", "2026-11-22").param("hasta", "2026-11-28")
                         .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMINISTRADOR"))))
@@ -60,6 +64,9 @@ class ReporteControllerTest {
                 .andExpect(jsonPath("$.ingresos.cobrado").value("50.00"))
                 .andExpect(jsonPath("$.ingresos.saldoAplicado").value("10.00"))
                 .andExpect(jsonPath("$.reservas.inasistencias").value(1))
-                .andExpect(jsonPath("$.porDia[0].fecha").value("2026-11-28"));
+                .andExpect(jsonPath("$.porDia[0].fecha").value("2026-11-28"))
+                .andExpect(jsonPath("$.porFranja[0].inicio").value("10:00"))
+                .andExpect(jsonPath("$.porCancha[0].porFranja[0].ocupacion.porcentaje").value("17.9"))
+                .andExpect(jsonPath("$.inasistentes[0].nombre").value("Ana Mera"));
     }
 }
