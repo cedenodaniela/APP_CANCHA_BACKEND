@@ -31,6 +31,9 @@ public interface SaldoRepository {
      */
     boolean debitar(Long clienteId, Long reservaId, BigDecimal monto, Instant ahora);
 
+    /** Suma de los movimientos de ese tipo que originaron esas reservas (RF-17: saldo por cancelaciones). */
+    BigDecimal totalPorReservas(TipoMovimientoSaldo tipo, List<Long> reservaIds);
+
     /** Los últimos movimientos del cliente, del más reciente al más antiguo. */
     List<MovimientoSaldo> ultimosMovimientos(Long clienteId, int cuantos);
 }

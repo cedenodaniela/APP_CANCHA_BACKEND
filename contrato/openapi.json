@@ -16,6 +16,23 @@
         },
         "type" : "object"
       },
+      "BloqueRespuesta" : {
+        "properties" : {
+          "fin" : {
+            "type" : "string"
+          },
+          "inicio" : {
+            "type" : "string"
+          },
+          "ocupado" : {
+            "type" : "boolean"
+          },
+          "precio" : {
+            "type" : "number"
+          }
+        },
+        "type" : "object"
+      },
       "BloqueoAgendaRespuesta" : {
         "properties" : {
           "fin" : {
@@ -100,6 +117,45 @@
           "reservas" : {
             "items" : {
               "$ref" : "#/components/schemas/ReservaAgendaRespuesta"
+            },
+            "type" : "array"
+          }
+        },
+        "type" : "object"
+      },
+      "CanchaDisponibleRespuesta" : {
+        "properties" : {
+          "bloques" : {
+            "items" : {
+              "$ref" : "#/components/schemas/BloqueRespuesta"
+            },
+            "type" : "array"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "nombre" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "CanchaOcupacionRespuesta" : {
+        "properties" : {
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "nombre" : {
+            "type" : "string"
+          },
+          "ocupacion" : {
+            "$ref" : "#/components/schemas/OcupacionRespuesta"
+          },
+          "porFranja" : {
+            "items" : {
+              "$ref" : "#/components/schemas/FranjaRespuesta"
             },
             "type" : "array"
           }
@@ -322,11 +378,26 @@
         },
         "type" : "object"
       },
+      "DiaRespuesta" : {
+        "properties" : {
+          "cobrado" : {
+            "type" : "number"
+          },
+          "fecha" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "horasReservadas" : {
+            "type" : "number"
+          }
+        },
+        "type" : "object"
+      },
       "DisponibilidadRespuesta" : {
         "properties" : {
           "canchas" : {
             "items" : {
-              "$ref" : "#/components/schemas/CanchaRespuesta"
+              "$ref" : "#/components/schemas/CanchaDisponibleRespuesta"
             },
             "type" : "array"
           },
@@ -357,6 +428,20 @@
         },
         "type" : "object"
       },
+      "FranjaRespuesta" : {
+        "properties" : {
+          "fin" : {
+            "type" : "string"
+          },
+          "inicio" : {
+            "type" : "string"
+          },
+          "ocupacion" : {
+            "$ref" : "#/components/schemas/OcupacionRespuesta"
+          }
+        },
+        "type" : "object"
+      },
       "HorarioDto" : {
         "properties" : {
           "dias" : {
@@ -364,6 +449,42 @@
               "$ref" : "#/components/schemas/DiaDto"
             },
             "type" : "array"
+          }
+        },
+        "type" : "object"
+      },
+      "InasistenteRespuesta" : {
+        "properties" : {
+          "clienteId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "inasistencias" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "nombre" : {
+            "type" : "string"
+          },
+          "telefono" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "IngresosRespuesta" : {
+        "properties" : {
+          "cobrado" : {
+            "type" : "number"
+          },
+          "efectivo" : {
+            "type" : "number"
+          },
+          "saldoAplicado" : {
+            "type" : "number"
+          },
+          "transferencias" : {
+            "type" : "number"
           }
         },
         "type" : "object"
@@ -435,6 +556,20 @@
         },
         "type" : "object"
       },
+      "OcupacionRespuesta" : {
+        "properties" : {
+          "horasDisponibles" : {
+            "type" : "number"
+          },
+          "horasReservadas" : {
+            "type" : "number"
+          },
+          "porcentaje" : {
+            "type" : "number"
+          }
+        },
+        "type" : "object"
+      },
       "OpcionPagoRespuesta" : {
         "properties" : {
           "disponible" : {
@@ -490,6 +625,52 @@
           },
           "telefono" : {
             "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "ReporteRespuesta" : {
+        "properties" : {
+          "desde" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "hasta" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "inasistentes" : {
+            "items" : {
+              "$ref" : "#/components/schemas/InasistenteRespuesta"
+            },
+            "type" : "array"
+          },
+          "ingresos" : {
+            "$ref" : "#/components/schemas/IngresosRespuesta"
+          },
+          "ocupacion" : {
+            "$ref" : "#/components/schemas/OcupacionRespuesta"
+          },
+          "porCancha" : {
+            "items" : {
+              "$ref" : "#/components/schemas/CanchaOcupacionRespuesta"
+            },
+            "type" : "array"
+          },
+          "porDia" : {
+            "items" : {
+              "$ref" : "#/components/schemas/DiaRespuesta"
+            },
+            "type" : "array"
+          },
+          "porFranja" : {
+            "items" : {
+              "$ref" : "#/components/schemas/FranjaRespuesta"
+            },
+            "type" : "array"
+          },
+          "reservas" : {
+            "$ref" : "#/components/schemas/ReservasRespuesta"
           }
         },
         "type" : "object"
@@ -660,6 +841,34 @@
           },
           "usarSaldo" : {
             "type" : "boolean"
+          }
+        },
+        "type" : "object"
+      },
+      "ReservasRespuesta" : {
+        "properties" : {
+          "canceladas" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "expiradas" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "inasistencias" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "pagadas" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "rechazadas" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "saldoPorCancelaciones" : {
+            "type" : "number"
           }
         },
         "type" : "object"
@@ -1465,6 +1674,39 @@
           }
         },
         "tags" : [ "horario-controller" ]
+      }
+    },
+    "/api/v1/reportes" : {
+      "get" : {
+        "operationId" : "reporte",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "desde",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "hasta",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ReporteRespuesta"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "reporte-controller" ]
       }
     },
     "/api/v1/reservas" : {

@@ -8,6 +8,7 @@ import com.canchapp.pagos.application.CancelarReservaUseCase;
 import com.canchapp.pagos.application.CobrarEfectivoUseCase;
 import com.canchapp.pagos.domain.SaldoRepository;
 import com.canchapp.pagos.domain.TipoMovimientoSaldo;
+import com.canchapp.reportes.application.GenerarReporteUseCase;
 import com.canchapp.reservas.domain.SaldoInsuficienteException;
 import com.canchapp.pagos.application.VerificarComprobanteUseCase;
 import com.canchapp.reservas.application.ConsultarReservasUseCase;
@@ -94,6 +95,8 @@ class ReservaConcurrenciaTest {
     private CancelarReservaUseCase cancelarReserva;
     @Autowired
     private SaldoRepository saldos;
+    @Autowired
+    private GenerarReporteUseCase reportes;
     @Autowired
     private Notificador notificador;
     @Autowired
@@ -369,5 +372,24 @@ class ReservaConcurrenciaTest {
         assertThat(usado.add(saldos.saldoDe(ana))).isEqualByComparingTo("25.00");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM reserva WHERE cliente_id = ?", Integer.class, ana))
                 .isEqualTo(creadas);
+    }
+
+    @Test
+    @DisplayName("dada una reserva en efectivo pagada y otra cancelada con saldo, cuando se pide el reporte de mañana, entonces los números salen de la base de datos (RF-17)")
+    void reporteContraLaBase() {
+        Long ana = clientes.get(0);
+        Reserva cobrada = reservar.reservar(ana, CANCHA, manana, List.of("10:00", "10:30"), MetodoPago.EFECTIVO).reserva();
+        cobrarEfectivo.registrarPago(cobrada.getId());
+        Reserva otra = reservar.reservar(clientes.get(1), CANCHA, manana, List.of("12:00", "12:30"), MetodoPago.EFECTIVO).reserva();
+        cobrarEfectivo.registrarPago(otra.getId());
+        cancelarReserva.ejecutar(otra.getId(), clientes.get(1));
+
+        GenerarReporteUseCase.Reporte r = reportes.ejecutar(manana, manana);
+
+        assertThat(r.ingresos().efectivo()).isEqualByComparingTo(cobrada.getTotal());
+        assertThat(r.reservas().pagadas()).isEqualTo(1);
+        assertThat(r.reservas().canceladas()).isEqualTo(1);
+        assertThat(r.reservas().saldoPorCancelaciones()).isEqualByComparingTo(otra.getTotal());
+        assertThat(r.ocupacion().horasReservadas()).isEqualByComparingTo("1.0");
     }
 }

@@ -12,6 +12,8 @@ import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -68,6 +70,20 @@ public class SaldoJdbcAdapter implements SaldoRepository {
         jdbc.update("INSERT INTO movimiento_saldo (cliente_id, reserva_id, tipo, monto, fecha) VALUES (?, ?, ?, ?, ?)",
                 clienteId, reservaId, TipoMovimientoSaldo.USO.name(), monto, momento);
         return true;
+    }
+
+    @Override
+    public BigDecimal totalPorReservas(TipoMovimientoSaldo tipo, List<Long> reservaIds) {
+        if (reservaIds.isEmpty()) {
+            return BigDecimal.ZERO.setScale(2);
+        }
+        String marcas = String.join(", ", Collections.nCopies(reservaIds.size(), "?"));
+        List<Object> parametros = new ArrayList<>();
+        parametros.add(tipo.name());
+        parametros.addAll(reservaIds);
+        BigDecimal total = jdbc.queryForObject("SELECT COALESCE(SUM(monto), 0) FROM movimiento_saldo WHERE tipo = ? AND reserva_id IN ("
+                + marcas + ")", BigDecimal.class, parametros.toArray());
+        return total.setScale(2);
     }
 
     @Override
