@@ -106,6 +106,27 @@
         },
         "type" : "object"
       },
+      "CanchaOcupacionRespuesta" : {
+        "properties" : {
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "nombre" : {
+            "type" : "string"
+          },
+          "ocupacion" : {
+            "$ref" : "#/components/schemas/OcupacionRespuesta"
+          },
+          "porFranja" : {
+            "items" : {
+              "$ref" : "#/components/schemas/FranjaRespuesta"
+            },
+            "type" : "array"
+          }
+        },
+        "type" : "object"
+      },
       "CanchaRespuesta" : {
         "properties" : {
           "activa" : {
@@ -597,7 +618,7 @@
           },
           "porCancha" : {
             "items" : {
-              "$ref" : "#/components/schemas/CanchaRespuesta"
+              "$ref" : "#/components/schemas/CanchaOcupacionRespuesta"
             },
             "type" : "array"
           },

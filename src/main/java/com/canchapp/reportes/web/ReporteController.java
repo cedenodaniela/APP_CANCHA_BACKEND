@@ -25,7 +25,7 @@ import java.util.List;
 public class ReporteController {
 
     public record ReporteRespuesta(LocalDate desde, LocalDate hasta, OcupacionRespuesta ocupacion,
-                                   List<CanchaRespuesta> porCancha, List<FranjaRespuesta> porFranja,
+                                   List<CanchaOcupacionRespuesta> porCancha, List<FranjaRespuesta> porFranja,
                                    IngresosRespuesta ingresos, ReservasRespuesta reservas, List<DiaRespuesta> porDia,
                                    List<InasistenteRespuesta> inasistentes) {
     }
@@ -35,7 +35,7 @@ public class ReporteController {
                                      @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal porcentaje) {
     }
 
-    public record CanchaRespuesta(Long id, String nombre, OcupacionRespuesta ocupacion, List<FranjaRespuesta> porFranja) {
+    public record CanchaOcupacionRespuesta(Long id, String nombre, OcupacionRespuesta ocupacion, List<FranjaRespuesta> porFranja) {
     }
 
     /** Ocupación de una franja de las tarifas («HH:mm»). */
@@ -101,7 +101,7 @@ public class ReporteController {
 
     private static ReporteRespuesta aRespuesta(Reporte r) {
         return new ReporteRespuesta(r.desde(), r.hasta(), aOcupacion(r.ocupacion()),
-                r.porCancha().stream().map(c -> new CanchaRespuesta(c.canchaId(), c.nombre(), aOcupacion(c.ocupacion()),
+                r.porCancha().stream().map(c -> new CanchaOcupacionRespuesta(c.canchaId(), c.nombre(), aOcupacion(c.ocupacion()),
                         aFranjas(c.porFranja()))).toList(),
                 aFranjas(r.porFranja()),
                 new IngresosRespuesta(r.ingresos().transferencias(), r.ingresos().efectivo(), r.ingresos().cobrado(),
