@@ -1,5 +1,9 @@
 package com.canchapp.reservas.infrastructure;
 
+import com.canchapp.notificaciones.domain.DispositivoRepository;
+import com.canchapp.notificaciones.domain.AvisoNoEncontradoException;
+import com.canchapp.notificaciones.application.RegistrarDispositivoUseCase;
+import com.canchapp.notificaciones.application.ConsultarAvisosUseCase;
 import com.canchapp.canchas.domain.ReservasActivasDeCancha;
 import com.canchapp.notificaciones.domain.Aviso;
 import com.canchapp.notificaciones.domain.Notificador;
@@ -100,6 +104,12 @@ class ReservaConcurrenciaTest {
     @Autowired
     private Notificador notificador;
     @Autowired
+    private ConsultarAvisosUseCase consultarAvisos;
+    @Autowired
+    private RegistrarDispositivoUseCase registrarDispositivo;
+    @Autowired
+    private DispositivoRepository dispositivos;
+    @Autowired
     private JdbcTemplate jdbc;
 
     private final List<Long> clientes = new ArrayList<>();
@@ -108,6 +118,7 @@ class ReservaConcurrenciaTest {
     @BeforeEach
     void preparar() {
         jdbc.update("DELETE FROM aviso");
+        jdbc.update("DELETE FROM dispositivo");
         jdbc.update("DELETE FROM movimiento_saldo");
         jdbc.update("DELETE FROM saldo_cliente");
         jdbc.update("DELETE FROM reserva");
@@ -391,5 +402,38 @@ class ReservaConcurrenciaTest {
         assertThat(r.reservas().canceladas()).isEqualTo(1);
         assertThat(r.reservas().saldoPorCancelaciones()).isEqualByComparingTo(otra.getTotal());
         assertThat(r.ocupacion().horasReservadas()).isEqualByComparingTo("1.0");
+    }
+
+    @Test
+    @DisplayName("dados avisos de dos clientes, cuando uno los lista y los marca, entonces solo ve y marca los suyos; y un celular pasa al último que inicia sesión en él (RF-16)")
+    void avisosYDispositivos() {
+        Long ana = clientes.get(0);
+        Long beto = clientes.get(1);
+        Instant ahora = Instant.now();
+        notificador.notificar(new Aviso(ana, null, TipoAviso.SALDO_AGREGADO, "Uno", "Primero", ahora.minusSeconds(60)));
+        notificador.notificar(new Aviso(ana, null, TipoAviso.PAGO_APROBADO, "Dos", "Segundo", ahora));
+        notificador.notificar(new Aviso(beto, null, TipoAviso.PAGO_APROBADO, "Otro", "De Beto", ahora));
+
+        ConsultarAvisosUseCase.PaginaAvisos primera = consultarAvisos.listar(ana, 0, 1);
+        assertThat(primera.total()).isEqualTo(2);
+        assertThat(primera.noLeidos()).isEqualTo(2);
+        assertThat(primera.avisos()).singleElement().satisfies(a -> assertThat(a.aviso().titulo()).isEqualTo("Dos"));
+
+        Long deBeto = consultarAvisos.listar(beto, 0, 10).avisos().get(0).id();
+        assertThatThrownBy(() -> consultarAvisos.marcarLeido(deBeto, ana)).isInstanceOf(AvisoNoEncontradoException.class);
+        consultarAvisos.marcarLeido(primera.avisos().get(0).id(), ana);
+        assertThat(consultarAvisos.noLeidos(ana)).isEqualTo(1);
+        consultarAvisos.marcarTodosLeidos(ana);
+        assertThat(consultarAvisos.noLeidos(ana)).isZero();
+        assertThat(consultarAvisos.noLeidos(beto)).isEqualTo(1);
+
+        registrarDispositivo.registrar(ana, "token-del-celular");
+        registrarDispositivo.registrar(beto, "token-del-celular");
+        assertThat(dispositivos.tokensDe(ana)).isEmpty();
+        assertThat(dispositivos.tokensDe(beto)).containsExactly("token-del-celular");
+        registrarDispositivo.eliminar(ana, "token-del-celular");
+        assertThat(dispositivos.tokensDe(beto)).containsExactly("token-del-celular");
+        registrarDispositivo.eliminar(beto, "token-del-celular");
+        assertThat(dispositivos.tokensDe(beto)).isEmpty();
     }
 }

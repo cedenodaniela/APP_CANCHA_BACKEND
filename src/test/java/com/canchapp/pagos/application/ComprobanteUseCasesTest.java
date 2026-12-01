@@ -1,8 +1,13 @@
 package com.canchapp.pagos.application;
 
+import com.canchapp.canchas.domain.Cancha;
+import com.canchapp.canchas.domain.CanchaRepository;
+import com.canchapp.notificaciones.domain.Notificador;
+import com.canchapp.notificaciones.domain.TipoAviso;
 import com.canchapp.pagos.domain.Comprobante;
 import com.canchapp.pagos.domain.ComprobanteNoEncontradoException;
 import com.canchapp.pagos.domain.ComprobanteRepository;
+import com.canchapp.reservas.application.TextosAviso;
 import com.canchapp.reservas.domain.EstadoReserva;
 import com.canchapp.reservas.domain.MetodoPago;
 import com.canchapp.reservas.domain.Reserva;
@@ -29,6 +34,8 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -49,9 +56,15 @@ class ComprobanteUseCasesTest {
     private ComprobanteRepository comprobantes;
     private ConvertidorWebp convertidor;
     private AlmacenamientoImagenes almacenamiento;
+    private CanchaRepository canchas;
+    private Notificador notificador;
 
     @BeforeEach
     void preparar() {
+        canchas = mock(CanchaRepository.class);
+        notificador = mock(Notificador.class);
+        when(canchas.findById(1L)).thenReturn(Optional.of(
+                Cancha.reconstituir(1L, "Cancha 1", "Sintético", 30, 50, null, true, CREADA, CREADA)));
         reservas = mock(ReservaRepository.class);
         comprobantes = mock(ComprobanteRepository.class);
         convertidor = mock(ConvertidorWebp.class);
@@ -72,7 +85,8 @@ class ComprobanteUseCasesTest {
     }
 
     private SubirComprobanteUseCase subirA(Instant ahora) {
-        return new SubirComprobanteUseCase(reservas, comprobantes, convertidor, almacenamiento, Clock.fixed(ahora, ZONA));
+        return new SubirComprobanteUseCase(reservas, comprobantes, convertidor, almacenamiento,
+                new TextosAviso(canchas), notificador, Clock.fixed(ahora, ZONA));
     }
 
     @Nested
@@ -93,6 +107,9 @@ class ComprobanteUseCasesTest {
             assertThat(guardado.getValue().reservaId()).isEqualTo(9L);
             assertThat(guardado.getValue().claveImagen()).isEqualTo("clave.webp");
             assertThat(guardado.getValue().subidoEn()).isEqualTo(ahora);
+            verify(notificador).notificarAdministradores(eq(9L), eq(TipoAviso.COMPROBANTE_POR_VERIFICAR),
+                    eq("Comprobante por verificar"), argThat(m -> m.startsWith("Cancha 1 · domingo 29 de noviembre")),
+                    eq(ahora));
         }
 
         @Test

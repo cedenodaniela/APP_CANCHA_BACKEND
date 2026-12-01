@@ -15,6 +15,8 @@ import com.canchapp.horarios.domain.HorarioRepository;
 import com.canchapp.horarios.domain.HorarioSemanal;
 import com.canchapp.horarios.domain.Tarifa;
 import com.canchapp.horarios.domain.TarifaRepository;
+import com.canchapp.notificaciones.domain.Notificador;
+import com.canchapp.notificaciones.domain.TipoAviso;
 import com.canchapp.reservas.application.ReservarCanchaUseCase.Cotizacion;
 import com.canchapp.reservas.application.ReservarCanchaUseCase.OpcionPago;
 import com.canchapp.reservas.application.ReservarCanchaUseCase.ReservaCreada;
@@ -65,6 +67,7 @@ class ReservarCanchaUseCaseTest {
 
     private ReservaRepository reservas;
     private SaldoDeReservas saldo;
+    private Notificador notificador;
     private ReservarCanchaUseCase caso;
 
     @BeforeEach
@@ -100,8 +103,10 @@ class ReservarCanchaUseCaseTest {
         ConsultarDisponibilidadUseCase disponibilidad = new ConsultarDisponibilidadUseCase(horarios, tarifas, bloqueos,
                 reservas, canchas, configuracion, reloj);
         saldo = mock(SaldoDeReservas.class);
+        notificador = mock(Notificador.class);
         when(saldo.disponible(any())).thenReturn(new BigDecimal("0.00"));
-        caso = new ReservarCanchaUseCase(disponibilidad, reservas, configuracion, saldo, new TransaccionesDirectas(), reloj);
+        caso = new ReservarCanchaUseCase(disponibilidad, reservas, configuracion, saldo, notificador,
+                new TransaccionesDirectas(), reloj);
     }
 
     @Test
@@ -313,5 +318,15 @@ class ReservarCanchaUseCaseTest {
 
         assertThat(r.getSaldoAplicado()).isZero();
         verify(saldo, never()).usar(any(), any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("dado un cliente, cuando reserva, entonces se avisa a los administradores de la nueva reserva (RF-16)")
+    void avisaNuevaReserva() {
+        ReservaCreada creada = caso.reservar(CLIENTE, 1L, HOY.plusDays(1), List.of("18:00", "18:30"), MetodoPago.EFECTIVO);
+
+        verify(notificador).notificarAdministradores(eq(creada.reserva().getId()), eq(TipoAviso.NUEVA_RESERVA),
+                eq("Nueva reserva"), argThat(m -> m.contains("Cancha 1") && m.contains("18:00 a 19:00")
+                        && m.contains("efectivo")), eq(AHORA));
     }
 }

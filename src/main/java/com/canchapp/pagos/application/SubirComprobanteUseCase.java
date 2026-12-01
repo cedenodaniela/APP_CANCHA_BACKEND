@@ -1,10 +1,13 @@
 package com.canchapp.pagos.application;
 
+import com.canchapp.notificaciones.domain.Notificador;
+import com.canchapp.notificaciones.domain.TipoAviso;
 import com.canchapp.pagos.domain.Comprobante;
 import com.canchapp.pagos.domain.ComprobanteRepository;
 import com.canchapp.reservas.domain.Reserva;
 import com.canchapp.reservas.domain.ReservaInvalidaException;
 import com.canchapp.reservas.domain.ReservaNoEncontradaException;
+import com.canchapp.reservas.application.TextosAviso;
 import com.canchapp.reservas.domain.ReservaRepository;
 import com.canchapp.shared.domain.imagenes.AlmacenamientoImagenes;
 import com.canchapp.shared.domain.imagenes.ConvertidorWebp;
@@ -32,14 +35,19 @@ public class SubirComprobanteUseCase {
     private final ComprobanteRepository comprobantes;
     private final ConvertidorWebp convertidor;
     private final AlmacenamientoImagenes almacenamiento;
+    private final TextosAviso textos;
+    private final Notificador notificador;
     private final Clock reloj;
 
     public SubirComprobanteUseCase(ReservaRepository reservas, ComprobanteRepository comprobantes,
-                                   ConvertidorWebp convertidor, AlmacenamientoImagenes almacenamiento, Clock reloj) {
+                                   ConvertidorWebp convertidor, AlmacenamientoImagenes almacenamiento,
+                                   TextosAviso textos, Notificador notificador, Clock reloj) {
         this.reservas = reservas;
         this.comprobantes = comprobantes;
         this.convertidor = convertidor;
         this.almacenamiento = almacenamiento;
+        this.textos = textos;
+        this.notificador = notificador;
         this.reloj = reloj;
     }
 
@@ -64,12 +72,17 @@ public class SubirComprobanteUseCase {
         Reserva enVerificacion = reserva.subirComprobante(ahora);
 
         String clave = almacenamiento.guardar(convertidor.convertir(imagen));
+        Reserva guardada;
         try {
             comprobantes.guardar(Comprobante.nuevo(reservaId, clave, ahora));
-            return reservas.guardar(enVerificacion);
+            guardada = reservas.guardar(enVerificacion);
         } catch (RuntimeException e) {
             almacenamiento.eliminar(clave);
             throw e;
         }
+        // RF-16: el administrador se entera de que hay un comprobante que revisar.
+        notificador.notificarAdministradores(guardada.getId(), TipoAviso.COMPROBANTE_POR_VERIFICAR,
+                "Comprobante por verificar", textos.canchaYHorario(guardada) + ". Revisa la transferencia.", ahora);
+        return guardada;
     }
 }

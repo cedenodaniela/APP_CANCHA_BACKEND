@@ -387,6 +387,13 @@ class ProcesosAutomaticosTest {
             return true;
         }
 
+        /** Las tareas de cada minuto no avisan al administrador; si lo hicieran, se guarda con el usuario 0. */
+        @Override
+        public void notificarAdministradores(Long reservaId, TipoAviso tipo, String titulo, String mensaje,
+                                             java.time.Instant creadoEn) {
+            guardados.add(new Aviso(0L, reservaId, tipo, titulo, mensaje, creadoEn));
+        }
+
         Set<Long> de(TipoAviso tipo) {
             return guardados.stream().filter(a -> a.tipo() == tipo).map(Aviso::reservaId).collect(Collectors.toSet());
         }
