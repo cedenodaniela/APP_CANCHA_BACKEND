@@ -27,11 +27,11 @@ public class DisponibilidadController {
 
     /** Respuesta de la consulta. */
     public record DisponibilidadRespuesta(LocalDate fecha, List<LocalDate> fechasPermitidas,
-                                          List<CanchaRespuesta> canchas) {
+                                          List<CanchaDisponibleRespuesta> canchas) {
     }
 
     /** Una cancha activa con sus bloques del día. */
-    public record CanchaRespuesta(Long id, String nombre, List<BloqueRespuesta> bloques) {
+    public record CanchaDisponibleRespuesta(Long id, String nombre, List<BloqueRespuesta> bloques) {
     }
 
     /** Un bloque de 30 minutos. El precio va como texto con escala 2 («10.00»), igual que las tarifas. */
@@ -85,7 +85,7 @@ public class DisponibilidadController {
 
     private static DisponibilidadRespuesta aRespuesta(Disponibilidad d) {
         return new DisponibilidadRespuesta(d.fecha(), d.fechasPermitidas(), d.canchas().stream()
-                .map(c -> new CanchaRespuesta(c.canchaId(), c.nombre(), c.bloques().stream()
+                .map(c -> new CanchaDisponibleRespuesta(c.canchaId(), c.nombre(), c.bloques().stream()
                         .map(b -> new BloqueRespuesta(b.inicio(), b.fin(), b.ocupado(), b.precio()))
                         .toList()))
                 .toList());

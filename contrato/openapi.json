@@ -16,6 +16,23 @@
         },
         "type" : "object"
       },
+      "BloqueRespuesta" : {
+        "properties" : {
+          "fin" : {
+            "type" : "string"
+          },
+          "inicio" : {
+            "type" : "string"
+          },
+          "ocupado" : {
+            "type" : "boolean"
+          },
+          "precio" : {
+            "type" : "number"
+          }
+        },
+        "type" : "object"
+      },
       "BloqueoAgendaRespuesta" : {
         "properties" : {
           "fin" : {
@@ -102,6 +119,24 @@
               "$ref" : "#/components/schemas/ReservaAgendaRespuesta"
             },
             "type" : "array"
+          }
+        },
+        "type" : "object"
+      },
+      "CanchaDisponibleRespuesta" : {
+        "properties" : {
+          "bloques" : {
+            "items" : {
+              "$ref" : "#/components/schemas/BloqueRespuesta"
+            },
+            "type" : "array"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "nombre" : {
+            "type" : "string"
           }
         },
         "type" : "object"
@@ -362,7 +397,7 @@
         "properties" : {
           "canchas" : {
             "items" : {
-              "$ref" : "#/components/schemas/CanchaRespuesta"
+              "$ref" : "#/components/schemas/CanchaDisponibleRespuesta"
             },
             "type" : "array"
           },
