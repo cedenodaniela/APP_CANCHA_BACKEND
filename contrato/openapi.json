@@ -16,6 +16,36 @@
         },
         "type" : "object"
       },
+      "AvisoRespuesta" : {
+        "properties" : {
+          "creadoEn" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "leido" : {
+            "type" : "boolean"
+          },
+          "mensaje" : {
+            "type" : "string"
+          },
+          "reservaId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "tipo" : {
+            "enum" : [ "PAGO_APROBADO", "COMPROBANTE_RECHAZADO", "POR_EXPIRAR", "RESERVA_EXPIRADA", "RECORDATORIO_PARTIDO", "SALDO_AGREGADO", "ALERTA_CANCELACION", "NUEVA_RESERVA", "COMPROBANTE_POR_VERIFICAR", "RESERVA_CANCELADA" ],
+            "type" : "string"
+          },
+          "titulo" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "BloqueRespuesta" : {
         "properties" : {
           "fin" : {
@@ -415,6 +445,14 @@
         },
         "type" : "object"
       },
+      "DispositivoSolicitud" : {
+        "properties" : {
+          "token" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "EfectivoRespuesta" : {
         "properties" : {
           "estado" : {
@@ -556,6 +594,15 @@
         },
         "type" : "object"
       },
+      "NoLeidosRespuesta" : {
+        "properties" : {
+          "noLeidos" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
       "OcupacionRespuesta" : {
         "properties" : {
           "horasDisponibles" : {
@@ -581,6 +628,33 @@
           },
           "motivo" : {
             "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "PaginaAvisosRespuesta" : {
+        "properties" : {
+          "avisos" : {
+            "items" : {
+              "$ref" : "#/components/schemas/AvisoRespuesta"
+            },
+            "type" : "array"
+          },
+          "noLeidos" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "pagina" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "tamano" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "total" : {
+            "format" : "int64",
+            "type" : "integer"
           }
         },
         "type" : "object"
@@ -1253,6 +1327,92 @@
         "tags" : [ "auth-controller" ]
       }
     },
+    "/api/v1/avisos" : {
+      "get" : {
+        "operationId" : "listar_3",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "pagina",
+          "required" : false,
+          "schema" : {
+            "default" : 0,
+            "format" : "int32",
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "tamano",
+          "required" : false,
+          "schema" : {
+            "default" : 20,
+            "format" : "int32",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaginaAvisosRespuesta"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "aviso-controller" ]
+      }
+    },
+    "/api/v1/avisos/leidos" : {
+      "post" : {
+        "operationId" : "marcarTodosLeidos",
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "aviso-controller" ]
+      }
+    },
+    "/api/v1/avisos/no-leidos" : {
+      "get" : {
+        "operationId" : "noLeidos",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/NoLeidosRespuesta"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "aviso-controller" ]
+      }
+    },
+    "/api/v1/avisos/{id}/leido" : {
+      "post" : {
+        "operationId" : "marcarLeido",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "aviso-controller" ]
+      }
+    },
     "/api/v1/bloqueos" : {
       "get" : {
         "operationId" : "listar_2",
@@ -1630,6 +1790,48 @@
           }
         },
         "tags" : [ "disponibilidad-controller" ]
+      }
+    },
+    "/api/v1/dispositivos" : {
+      "post" : {
+        "operationId" : "registrarDispositivo",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DispositivoSolicitud"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "aviso-controller" ]
+      }
+    },
+    "/api/v1/dispositivos/baja" : {
+      "post" : {
+        "operationId" : "eliminarDispositivo",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DispositivoSolicitud"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "aviso-controller" ]
       }
     },
     "/api/v1/horario" : {

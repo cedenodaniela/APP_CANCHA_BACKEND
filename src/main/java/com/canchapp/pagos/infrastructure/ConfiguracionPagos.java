@@ -12,6 +12,7 @@ import com.canchapp.pagos.application.VerificarComprobanteUseCase;
 import com.canchapp.pagos.application.SubirComprobanteUseCase;
 import com.canchapp.pagos.domain.ComprobanteRepository;
 import com.canchapp.pagos.domain.SaldoRepository;
+import com.canchapp.reservas.application.TextosAviso;
 import com.canchapp.reservas.domain.ReservaRepository;
 import com.canchapp.reservas.domain.SaldoDeReservas;
 import com.canchapp.shared.domain.Transacciones;
@@ -33,8 +34,11 @@ public class ConfiguracionPagos {
     @Bean
     public SubirComprobanteUseCase subirComprobanteUseCase(ReservaRepository reservas, ComprobanteRepository comprobantes,
                                                            ConvertidorWebp convertidor,
-                                                           AlmacenamientoImagenes almacenamiento, Clock reloj) {
-        return new SubirComprobanteUseCase(reservas, comprobantes, convertidor, almacenamiento, reloj);
+                                                           AlmacenamientoImagenes almacenamiento,
+                                                           CanchaRepository canchas, Notificador notificador,
+                                                           Clock reloj) {
+        return new SubirComprobanteUseCase(reservas, comprobantes, convertidor, almacenamiento,
+                new TextosAviso(canchas), notificador, reloj);
     }
 
     @Bean

@@ -47,8 +47,10 @@ public class ConfiguracionReservas {
     public ReservarCanchaUseCase reservarCanchaUseCase(ConsultarDisponibilidadUseCase disponibilidad,
                                                        ReservaRepository reservas,
                                                        ConfiguracionRepository configuracion, SaldoDeReservas saldo,
-                                                       Transacciones transacciones, Clock reloj) {
-        return new ReservarCanchaUseCase(disponibilidad, reservas, configuracion, saldo, transacciones, reloj);
+                                                       Notificador notificador, Transacciones transacciones,
+                                                       Clock reloj) {
+        return new ReservarCanchaUseCase(disponibilidad, reservas, configuracion, saldo, notificador, transacciones,
+                reloj);
     }
 
     @Bean

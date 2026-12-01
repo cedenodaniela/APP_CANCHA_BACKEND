@@ -7,6 +7,7 @@ import com.canchapp.notificaciones.domain.Notificador;
 import com.canchapp.notificaciones.domain.TipoAviso;
 import com.canchapp.pagos.domain.SaldoRepository;
 import com.canchapp.pagos.domain.TipoMovimientoSaldo;
+import com.canchapp.reservas.application.TextosAviso;
 import com.canchapp.reservas.domain.EstadoReserva;
 import com.canchapp.reservas.domain.Reserva;
 import com.canchapp.reservas.domain.ReservaEnVerificacionException;
@@ -87,8 +88,22 @@ public class CancelarReservaUseCase {
             BigDecimal saldo = aSaldo.signum() > 0
                     ? saldos.acreditar(clienteId, guardada.getId(), TipoMovimientoSaldo.CANCELACION, aSaldo, ahora)
                     : saldos.saldoDe(clienteId);
+            avisarCancelacion(guardada, aSaldo, saldo, ahora);
             return new Cancelacion(guardada, aSaldo, saldo);
         });
+    }
+
+    /** RF-16: al cliente, el saldo que se le agregó; al administrador, que el horario quedó libre. */
+    private void avisarCancelacion(Reserva cancelada, BigDecimal aSaldo, BigDecimal saldo, Instant ahora) {
+        String horario = TextosAviso.horario(cancelada);
+        if (aSaldo.signum() > 0) {
+            notificador.notificar(new Aviso(cancelada.getClienteId(), cancelada.getId(), TipoAviso.SALDO_AGREGADO,
+                    "Saldo a favor agregado", "Se agregaron $" + aSaldo.toPlainString()
+                    + " a tu saldo a favor por cancelar la reserva del " + horario + ". Tu saldo es $"
+                    + saldo.toPlainString() + ".", ahora));
+        }
+        notificador.notificarAdministradores(cancelada.getId(), TipoAviso.RESERVA_CANCELADA, "Reserva cancelada",
+                "Un cliente canceló la reserva del " + horario + ". El horario quedó libre.", ahora);
     }
 
     /**

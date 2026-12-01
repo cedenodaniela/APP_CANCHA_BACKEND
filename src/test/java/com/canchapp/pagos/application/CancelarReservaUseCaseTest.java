@@ -38,6 +38,7 @@ import java.util.function.Supplier;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -103,6 +104,10 @@ class CancelarReservaUseCaseTest {
         assertThat(c.saldoAcreditado()).isEqualTo(new BigDecimal("25.00"));
         verify(saldos).acreditar(CLIENTE, 9L, TipoMovimientoSaldo.CANCELACION, new BigDecimal("25.00"), AHORA);
         assertThat(transaccionesAbiertas).isEqualTo(1);
+        // RF-16: al cliente, el saldo agregado; a los administradores, que el horario quedó libre.
+        verify(notificador).notificar(argThat(a -> a.usuarioId().equals(CLIENTE) && a.tipo() == TipoAviso.SALDO_AGREGADO
+                && a.mensaje().contains("$25.00")));
+        verify(notificador).notificarAdministradores(eq(9L), eq(TipoAviso.RESERVA_CANCELADA), any(), any(), eq(AHORA));
     }
 
     @Test
@@ -115,6 +120,8 @@ class CancelarReservaUseCaseTest {
         assertThat(c.reserva().getEstado()).isEqualTo(EstadoReserva.CANCELADA);
         assertThat(c.saldoAcreditado()).isZero();
         verify(saldos, never()).acreditar(any(), any(), any(), any(), any());
+        verify(notificador, never()).notificar(any());
+        verify(notificador).notificarAdministradores(eq(9L), eq(TipoAviso.RESERVA_CANCELADA), any(), any(), eq(AHORA));
     }
 
     @Test

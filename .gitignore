@@ -38,3 +38,7 @@ hs_err_pid*
 
 # Fotos subidas en desarrollo (CANCHAPP_DIR_IMAGENES)
 /almacenamiento/
+
+# Credenciales de Firebase (RF-16): la cuenta de servicio nunca va en Git.
+credenciales/
+*firebase-adminsdk*.json

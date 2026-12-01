@@ -3,6 +3,8 @@ package com.canchapp.reservas.application;
 import com.canchapp.configuracion.domain.ConfiguracionRepository;
 import com.canchapp.configuracion.domain.PoliticaReserva;
 import com.canchapp.horarios.domain.HoraDelDia;
+import com.canchapp.notificaciones.domain.Notificador;
+import com.canchapp.notificaciones.domain.TipoAviso;
 import com.canchapp.reservas.application.ConsultarDisponibilidadUseCase.BloqueDisponible;
 import com.canchapp.reservas.application.ConsultarDisponibilidadUseCase.CanchaDisponible;
 import com.canchapp.reservas.domain.HorarioOcupadoException;
@@ -83,16 +85,18 @@ public class ReservarCanchaUseCase {
     private final ReservaRepository reservas;
     private final ConfiguracionRepository configuracion;
     private final SaldoDeReservas saldo;
+    private final Notificador notificador;
     private final Transacciones transacciones;
     private final Clock reloj;
 
     public ReservarCanchaUseCase(ConsultarDisponibilidadUseCase disponibilidad, ReservaRepository reservas,
                                  ConfiguracionRepository configuracion, SaldoDeReservas saldo,
-                                 Transacciones transacciones, Clock reloj) {
+                                 Notificador notificador, Transacciones transacciones, Clock reloj) {
         this.disponibilidad = disponibilidad;
         this.reservas = reservas;
         this.configuracion = configuracion;
         this.saldo = saldo;
+        this.notificador = notificador;
         this.transacciones = transacciones;
         this.reloj = reloj;
     }
@@ -220,6 +224,10 @@ public class ReservarCanchaUseCase {
             if (aplicado.signum() > 0) {
                 saldo.usar(clienteId, r.getId(), aplicado, ahora);
             }
+            // RF-16: el administrador se entera de cada reserva nueva.
+            notificador.notificarAdministradores(r.getId(), TipoAviso.NUEVA_RESERVA, "Nueva reserva",
+                    cotizacion.cancha() + " · " + TextosAviso.horario(r) + ". Pago: "
+                            + TextosAviso.metodo(r.getMetodoPago()) + ".", ahora);
             return r;
         });
         return new ReservaCreada(guardada, cotizacion.cancha());

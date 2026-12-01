@@ -1,6 +1,12 @@
 package com.canchapp.notificaciones.domain;
 
-/** De qué trata un aviso (RF-09, RF-13). */
+/**
+ * De qué trata un aviso (RF-09, RF-13, RF-16).
+ * <p>
+ * Al cliente: reserva confirmada ({@link #PAGO_APROBADO}), comprobante rechazado, reserva por expirar y
+ * expirada, recordatorio del partido y saldo agregado. Al administrador: nueva reserva, comprobante por
+ * verificar, cancelación y alerta de «cliente quiere cancelar una reserva en verificación».
+ */
 public enum TipoAviso {
     /** El administrador aprobó el comprobante: la reserva quedó PAGADA (RF-09). */
     PAGO_APROBADO,
@@ -12,9 +18,17 @@ public enum TipoAviso {
     RESERVA_EXPIRADA,
     /** Recordatorio antes del partido (RF-13). Una vez por reserva. */
     RECORDATORIO_PARTIDO,
+    /** Al cliente: se acreditó saldo a favor por una cancelación (RN-09). */
+    SALDO_AGREGADO,
     /**
      * Para el administrador: un cliente quiso cancelar una reserva cuyo comprobante está en verificación
      * (RN-11). Hay que revisarlo primero.
      */
-    ALERTA_CANCELACION
+    ALERTA_CANCELACION,
+    /** Para el administrador: un cliente hizo una reserva. */
+    NUEVA_RESERVA,
+    /** Para el administrador: un cliente subió un comprobante y espera la verificación (RF-09). */
+    COMPROBANTE_POR_VERIFICAR,
+    /** Para el administrador: un cliente canceló una reserva y el horario quedó libre (RF-12). */
+    RESERVA_CANCELADA
 }

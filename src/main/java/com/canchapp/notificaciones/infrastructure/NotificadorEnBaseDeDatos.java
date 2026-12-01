@@ -2,31 +2,39 @@ package com.canchapp.notificaciones.infrastructure;
 
 import com.canchapp.notificaciones.domain.Aviso;
 import com.canchapp.notificaciones.domain.Notificador;
+import com.canchapp.notificaciones.domain.TipoAviso;
 import com.canchapp.notificaciones.infrastructure.entity.AvisoEntity;
 import com.canchapp.notificaciones.infrastructure.entity.AvisoJpa;
 import com.canchapp.shared.infrastructure.ConfiguracionTiempo;
+import com.canchapp.usuarios.domain.Usuario;
+import com.canchapp.usuarios.domain.UsuarioRepository;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
 
 /**
- * Adaptador de {@link Notificador} hasta RF-16: guarda el aviso para que el usuario lo vea después.
- * Con RF-16 se agrega el envío push con Firebase; los avisos guardados siguen sirviendo para la
- * pantalla de avisos del cliente.
+ * Adaptador de {@link Notificador}: guarda el aviso para la pantalla «Avisos» y le pide al
+ * {@link DespachadorPush} que lo envíe por push cuando la transacción termine (RF-16).
  */
 @Component
 public class NotificadorEnBaseDeDatos implements Notificador {
 
     private final AvisoJpa avisos;
+    private final UsuarioRepository usuarios;
+    private final DespachadorPush push;
 
-    public NotificadorEnBaseDeDatos(AvisoJpa avisos) {
+    public NotificadorEnBaseDeDatos(AvisoJpa avisos, UsuarioRepository usuarios, DespachadorPush push) {
         this.avisos = avisos;
+        this.usuarios = usuarios;
+        this.push = push;
     }
 
     @Override
     public void notificar(Aviso aviso) {
         avisos.save(aEntidad(aviso));
+        push.programar(aviso);
     }
 
     /**
@@ -40,9 +48,17 @@ public class NotificadorEnBaseDeDatos implements Notificador {
         }
         try {
             avisos.saveAndFlush(aEntidad(aviso));
-            return true;
         } catch (DataIntegrityViolationException yaExistia) {
             return false;
+        }
+        push.programar(aviso);
+        return true;
+    }
+
+    @Override
+    public void notificarAdministradores(Long reservaId, TipoAviso tipo, String titulo, String mensaje, Instant creadoEn) {
+        for (Usuario admin : usuarios.findAdministradoresActivos()) {
+            notificar(new Aviso(admin.getId(), reservaId, tipo, titulo, mensaje, creadoEn));
         }
     }
 
