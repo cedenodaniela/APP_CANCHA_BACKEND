@@ -1,0 +1,95 @@
+package com.canchapp.reportes.web;
+
+import com.canchapp.reportes.application.GenerarReporteUseCase;
+import com.canchapp.reportes.application.GenerarReporteUseCase.Reporte;
+import com.canchapp.reservas.domain.ReservaInvalidaException;
+import com.fasterxml.jackson.annotation.JsonFormat;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
+import java.util.List;
+
+/** Reportes del administrador (RF-17): ocupación, ingresos, cancelaciones e inasistencias. Solo el administrador. */
+@RestController
+@RequestMapping("/api/v1/reportes")
+@PreAuthorize("hasRole('ADMINISTRADOR')")
+public class ReporteController {
+
+    public record ReporteRespuesta(LocalDate desde, LocalDate hasta, OcupacionRespuesta ocupacion,
+                                   List<CanchaRespuesta> porCancha, IngresosRespuesta ingresos,
+                                   ReservasRespuesta reservas, List<DiaRespuesta> porDia) {
+    }
+
+    public record OcupacionRespuesta(@JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal horasDisponibles,
+                                     @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal horasReservadas,
+                                     @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal porcentaje) {
+    }
+
+    public record CanchaRespuesta(Long id, String nombre, OcupacionRespuesta ocupacion) {
+    }
+
+    /** {@code cobrado} = transferencias + efectivo; el saldo a favor aplicado va aparte. */
+    public record IngresosRespuesta(@JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal transferencias,
+                                    @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal efectivo,
+                                    @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal cobrado,
+                                    @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal saldoAplicado) {
+    }
+
+    public record ReservasRespuesta(int pagadas, int canceladas,
+                                    @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal saldoPorCancelaciones,
+                                    int expiradas, int rechazadas, int inasistencias) {
+    }
+
+    public record DiaRespuesta(LocalDate fecha, @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal horasReservadas,
+                               @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal cobrado) {
+    }
+
+    private final GenerarReporteUseCase generar;
+
+    public ReporteController(GenerarReporteUseCase generar) {
+        this.generar = generar;
+    }
+
+    /**
+     * @param desde opcional, «AAAA-MM-DD»; sin ella, hace 6 días
+     * @param hasta opcional, «AAAA-MM-DD»; sin ella, hoy
+     * @return 200 con el reporte; 400 si las fechas no sirven o el rango pasa de 92 días; 403 si no es
+     *         administrador
+     */
+    @GetMapping
+    public ReporteRespuesta reporte(@RequestParam(required = false) String desde,
+                                    @RequestParam(required = false) String hasta) {
+        return aRespuesta(generar.ejecutar(leer(desde), leer(hasta)));
+    }
+
+    private static LocalDate leer(String fecha) {
+        if (fecha == null || fecha.isBlank()) {
+            return null;
+        }
+        try {
+            return LocalDate.parse(fecha.trim());
+        } catch (DateTimeParseException e) {
+            throw ReservaInvalidaException.datos("La fecha debe tener el formato AAAA-MM-DD.");
+        }
+    }
+
+    private static OcupacionRespuesta aOcupacion(GenerarReporteUseCase.Ocupacion o) {
+        return new OcupacionRespuesta(o.horasDisponibles(), o.horasReservadas(), o.porcentaje());
+    }
+
+    private static ReporteRespuesta aRespuesta(Reporte r) {
+        return new ReporteRespuesta(r.desde(), r.hasta(), aOcupacion(r.ocupacion()),
+                r.porCancha().stream().map(c -> new CanchaRespuesta(c.canchaId(), c.nombre(), aOcupacion(c.ocupacion()))).toList(),
+                new IngresosRespuesta(r.ingresos().transferencias(), r.ingresos().efectivo(), r.ingresos().cobrado(),
+                        r.ingresos().saldoAplicado()),
+                new ReservasRespuesta(r.reservas().pagadas(), r.reservas().canceladas(), r.reservas().saldoPorCancelaciones(),
+                        r.reservas().expiradas(), r.reservas().rechazadas(), r.reservas().inasistencias()),
+                r.porDia().stream().map(d -> new DiaRespuesta(d.fecha(), d.horasReservadas(), d.cobrado())).toList());
+    }
+}

@@ -1,0 +1,203 @@
+package com.canchapp.reportes.application;
+
+import com.canchapp.canchas.domain.Cancha;
+import com.canchapp.canchas.domain.CanchaRepository;
+import com.canchapp.horarios.domain.Bloqueo;
+import com.canchapp.horarios.domain.BloqueoRepository;
+import com.canchapp.horarios.domain.HorarioDia;
+import com.canchapp.horarios.domain.HorarioRepository;
+import com.canchapp.horarios.domain.HorarioSemanal;
+import com.canchapp.pagos.domain.SaldoRepository;
+import com.canchapp.pagos.domain.TipoMovimientoSaldo;
+import com.canchapp.reservas.domain.EstadoReserva;
+import com.canchapp.reservas.domain.MetodoPago;
+import com.canchapp.reservas.domain.Reserva;
+import com.canchapp.reservas.domain.ReservaInvalidaException;
+import com.canchapp.reservas.domain.ReservaRepository;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.function.Predicate;
+import java.util.stream.Collectors;
+
+/**
+ * Reportes del administrador (RF-17): ocupación, ingresos, cancelaciones e inasistencias de un rango de
+ * fechas (DERCAS, proceso P8).
+ * <p>
+ * Las reservas se cuentan por su fecha de juego, igual que la Agenda del día (RF-15): así los números de
+ * un día coinciden con lo que muestra la agenda de ese día.
+ * <ul>
+ *   <li><b>Ocupación:</b> horas reservadas sobre horas disponibles. Disponibles = horario de atención por
+ *   cada cancha activa, menos los bloqueos. Reservadas = las reservas que ocupan u ocuparon el horario
+ *   (las expiradas, rechazadas y canceladas lo liberaron).</li>
+ *   <li><b>Ingresos:</b> de las reservas pagadas y completadas. Transferencia y efectivo es dinero
+ *   cobrado; el saldo a favor aplicado va aparte, porque no es dinero nuevo (AGENTS.md §6).</li>
+ *   <li><b>Cancelaciones:</b> cuántas y cuánto saldo a favor se acreditó por ellas (RN-09).</li>
+ * </ul>
+ */
+public class GenerarReporteUseCase {
+
+    /** Un reporte cubre como máximo este rango, para que la consulta sea rápida (RNF-04). */
+    public static final int DIAS_MAXIMOS = 92;
+
+    private static final BigDecimal CERO = BigDecimal.ZERO.setScale(2);
+    private static final Set<EstadoReserva> OCUPARON = EnumSet.of(EstadoReserva.PENDIENTE_COMPROBANTE,
+            EstadoReserva.EN_VERIFICACION, EstadoReserva.CONFIRMADA, EstadoReserva.PAGADA, EstadoReserva.COMPLETADA,
+            EstadoReserva.NO_ASISTIO);
+    private static final Set<EstadoReserva> COBRADAS = EnumSet.of(EstadoReserva.PAGADA, EstadoReserva.COMPLETADA);
+
+    public record Reporte(LocalDate desde, LocalDate hasta, Ocupacion ocupacion, List<OcupacionCancha> porCancha,
+                          Ingresos ingresos, Conteos reservas, List<Dia> porDia) {
+    }
+
+    /** {@code porcentaje} con un decimal, de 0 a 100. */
+    public record Ocupacion(BigDecimal horasDisponibles, BigDecimal horasReservadas, BigDecimal porcentaje) {
+    }
+
+    public record OcupacionCancha(Long canchaId, String nombre, Ocupacion ocupacion) {
+    }
+
+    /** {@code cobrado} = transferencias + efectivo. El saldo aplicado no es dinero nuevo y va aparte. */
+    public record Ingresos(BigDecimal transferencias, BigDecimal efectivo, BigDecimal cobrado, BigDecimal saldoAplicado) {
+    }
+
+    public record Conteos(int pagadas, int canceladas, BigDecimal saldoPorCancelaciones, int expiradas,
+                          int rechazadas, int inasistencias) {
+    }
+
+    /** Un día del rango: horas reservadas y dinero cobrado. */
+    public record Dia(LocalDate fecha, BigDecimal horasReservadas, BigDecimal cobrado) {
+    }
+
+    private final ReservaRepository reservas;
+    private final CanchaRepository canchas;
+    private final HorarioRepository horarios;
+    private final BloqueoRepository bloqueos;
+    private final SaldoRepository saldos;
+    private final Clock reloj;
+
+    public GenerarReporteUseCase(ReservaRepository reservas, CanchaRepository canchas, HorarioRepository horarios,
+                                 BloqueoRepository bloqueos, SaldoRepository saldos, Clock reloj) {
+        this.reservas = reservas;
+        this.canchas = canchas;
+        this.horarios = horarios;
+        this.bloqueos = bloqueos;
+        this.saldos = saldos;
+        this.reloj = reloj;
+    }
+
+    /**
+     * @param desde {@code null} para hace 6 días (una semana con hoy)
+     * @param hasta {@code null} para hoy
+     * @throws ReservaInvalidaException si {@code desde} es después de {@code hasta} o el rango pasa de
+     *                                  {@link #DIAS_MAXIMOS} días
+     */
+    public Reporte ejecutar(LocalDate desde, LocalDate hasta) {
+        LocalDate fin = hasta == null ? LocalDate.now(reloj) : hasta;
+        LocalDate inicio = desde == null ? fin.minusDays(6) : desde;
+        if (inicio.isAfter(fin)) {
+            throw ReservaInvalidaException.datos("La fecha inicial debe ser antes de la final.");
+        }
+        if (ChronoUnit.DAYS.between(inicio, fin) + 1 > DIAS_MAXIMOS) {
+            throw ReservaInvalidaException.datos("Elige un rango de hasta " + DIAS_MAXIMOS + " días.");
+        }
+
+        List<Reserva> delRango = reservas.buscarPorEstadosEntre(EnumSet.allOf(EstadoReserva.class), inicio, fin);
+        List<Cancha> activas = canchas.findActivas();
+        HorarioSemanal semana = horarios.obtener();
+        List<Bloqueo> bloqueosDelRango = bloqueos.findDesde(inicio).stream()
+                .filter(b -> !b.fecha().isAfter(fin)).toList();
+
+        List<OcupacionCancha> porCancha = new ArrayList<>();
+        int disponiblesTotal = 0;
+        int reservadosTotal = 0;
+        for (Cancha c : activas) {
+            int disponibles = minutosDisponibles(c.getId(), inicio, fin, semana, bloqueosDelRango);
+            int reservados = minutos(delRango, r -> Objects.equals(r.getCanchaId(), c.getId()));
+            disponiblesTotal += disponibles;
+            reservadosTotal += reservados;
+            porCancha.add(new OcupacionCancha(c.getId(), c.getNombre(), ocupacion(disponibles, reservados)));
+        }
+
+        List<Reserva> cobradas = delRango.stream().filter(r -> COBRADAS.contains(r.getEstado())).toList();
+        BigDecimal transferencias = sumar(cobradas, MetodoPago.TRANSFERENCIA);
+        BigDecimal efectivo = sumar(cobradas, MetodoPago.EFECTIVO);
+        BigDecimal saldoAplicado = cobradas.stream().map(Reserva::getSaldoAplicado).reduce(CERO, BigDecimal::add);
+
+        List<Dia> porDia = inicio.datesUntil(fin.plusDays(1))
+                .map(dia -> new Dia(dia, horas(minutos(delRango, r -> r.getFecha().equals(dia))),
+                        cobradas.stream().filter(r -> r.getFecha().equals(dia) && r.getMetodoPago() != MetodoPago.SALDO_FAVOR)
+                                .map(Reserva::montoAPagar).reduce(CERO, BigDecimal::add)))
+                .toList();
+
+        Map<EstadoReserva, Long> porEstado = delRango.stream()
+                .collect(Collectors.groupingBy(Reserva::getEstado, Collectors.counting()));
+        Conteos conteos = new Conteos(
+                (int) (porEstado.getOrDefault(EstadoReserva.PAGADA, 0L) + porEstado.getOrDefault(EstadoReserva.COMPLETADA, 0L)),
+                porEstado.getOrDefault(EstadoReserva.CANCELADA, 0L).intValue(),
+                saldos.totalPorReservas(TipoMovimientoSaldo.CANCELACION,
+                        delRango.stream().filter(r -> r.getEstado() == EstadoReserva.CANCELADA).map(Reserva::getId).toList()),
+                porEstado.getOrDefault(EstadoReserva.EXPIRADA, 0L).intValue(),
+                porEstado.getOrDefault(EstadoReserva.RECHAZADA, 0L).intValue(),
+                porEstado.getOrDefault(EstadoReserva.NO_ASISTIO, 0L).intValue());
+
+        return new Reporte(inicio, fin, ocupacion(disponiblesTotal, reservadosTotal), porCancha,
+                new Ingresos(transferencias, efectivo, transferencias.add(efectivo), saldoAplicado), conteos, porDia);
+    }
+
+    /** Minutos de atención de una cancha en el rango, menos los bloqueos de esa cancha o de todo el complejo. */
+    private static int minutosDisponibles(Long canchaId, LocalDate inicio, LocalDate fin, HorarioSemanal semana,
+                                          List<Bloqueo> bloqueos) {
+        int total = 0;
+        for (LocalDate dia = inicio; !dia.isAfter(fin); dia = dia.plusDays(1)) {
+            HorarioDia horario = semana.del(dia.getDayOfWeek());
+            if (!horario.abierto()) {
+                continue;
+            }
+            int apertura = horario.apertura().minutos();
+            int cierre = horario.cierre().minutos();
+            int bloqueados = 0;
+            LocalDate esteDia = dia;
+            for (Bloqueo b : bloqueos) {
+                if (b.fecha().equals(esteDia) && (b.esDeTodoElComplejo() || Objects.equals(b.canchaId(), canchaId))) {
+                    bloqueados += Math.max(0, Math.min(cierre, b.fin().minutos()) - Math.max(apertura, b.inicio().minutos()));
+                }
+            }
+            total += Math.max(0, cierre - apertura - bloqueados);
+        }
+        return total;
+    }
+
+    private static int minutos(List<Reserva> reservas, Predicate<Reserva> filtro) {
+        return reservas.stream()
+                .filter(r -> OCUPARON.contains(r.getEstado()))
+                .filter(filtro)
+                .mapToInt(r -> r.getMinutoFin() - r.getMinutoInicio())
+                .sum();
+    }
+
+    /** Lo cobrado con ese método: lo que faltaba pagar después del saldo aplicado. */
+    private static BigDecimal sumar(List<Reserva> cobradas, MetodoPago metodo) {
+        return cobradas.stream().filter(r -> r.getMetodoPago() == metodo).map(Reserva::montoAPagar)
+                .reduce(CERO, BigDecimal::add);
+    }
+
+    private static Ocupacion ocupacion(int disponibles, int reservados) {
+        BigDecimal porcentaje = disponibles == 0 ? BigDecimal.ZERO.setScale(1)
+                : BigDecimal.valueOf(reservados * 100L).divide(BigDecimal.valueOf(disponibles), 1, RoundingMode.HALF_UP);
+        return new Ocupacion(horas(disponibles), horas(reservados), porcentaje);
+    }
+
+    private static BigDecimal horas(int minutos) {
+        return BigDecimal.valueOf(minutos).divide(BigDecimal.valueOf(60), 1, RoundingMode.HALF_UP);
+    }
+}
