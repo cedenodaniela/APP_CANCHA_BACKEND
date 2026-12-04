@@ -104,7 +104,7 @@ public class ReservarCanchaUseCase {
     /**
      * Valida los bloques y calcula el total, sin guardar nada.
      *
-     * @param bloques inicio de cada bloque elegido («17:30»), en cualquier orden
+     * @param bloques inicio de cada hora elegida («17:00»), en cualquier orden
      * @throws ReservaInvalidaException si falta un dato, los bloques no son consecutivos, son menos
      *                                  de 2 (RN-01) o alguno no se ofrece (pasado, fuera del horario,
      *                                  sin tarifa); o si la fecha está fuera de la anticipación (RN-02)
@@ -120,7 +120,7 @@ public class ReservarCanchaUseCase {
         }
         TreeSet<Integer> minutos = minutos(bloques);
         if (minutos.size() < Reserva.BLOQUES_MINIMOS) {
-            throw ReservaInvalidaException.datos("La reserva mínima es de 1 hora: elige al menos 2 bloques.");
+            throw ReservaInvalidaException.datos("Elige al menos una hora.");
         }
         if (minutos.last() - minutos.first() != (minutos.size() - 1) * Reserva.MINUTOS_BLOQUE) {
             throw ReservaInvalidaException.datos("Elige bloques seguidos, sin huecos entre ellos.");

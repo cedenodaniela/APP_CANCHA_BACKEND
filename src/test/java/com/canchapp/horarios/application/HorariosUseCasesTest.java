@@ -75,13 +75,13 @@ class HorariosUseCasesTest {
         when(horarios.guardar(any())).thenAnswer(inv -> inv.getArgument(0));
         List<DatosDia> dias = Arrays.stream(DayOfWeek.values())
                 .map(d -> d == DayOfWeek.SUNDAY ? new DatosDia("DOMINGO", false, null, null)
-                        : new DatosDia(DiasSemana.nombre(d), true, "08:00", "22:30"))
+                        : new DatosDia(DiasSemana.nombre(d), true, "08:00", "22:00"))
                 .toList();
 
         HorarioSemanal guardado = new ActualizarHorarioUseCase(horarios).ejecutar(dias);
 
         assertThat(guardado.del(DayOfWeek.SUNDAY).abierto()).isFalse();
-        assertThat(guardado.del(DayOfWeek.MONDAY).cierre().texto()).isEqualTo("22:30");
+        assertThat(guardado.del(DayOfWeek.MONDAY).cierre().texto()).isEqualTo("22:00");
     }
 
     @Test

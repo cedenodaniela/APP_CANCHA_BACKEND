@@ -51,7 +51,7 @@ public class ReservaController {
      * Lo que el cliente quiere reservar.
      *
      * @param fecha   «AAAA-MM-DD»
-     * @param bloques el inicio de cada bloque de 30 minutos («17:30»), seguidos y al menos 2 (RN-01)
+     * @param bloques el inicio de cada bloque de 1 hora («17:00»), seguidos y al menos 1 (RN-01)
      */
     /** @param usarSaldo usar el saldo a favor del cliente (RF-11); sin él, no se usa */
     public record ReservaSolicitud(Long canchaId, String fecha, List<String> bloques, MetodoPago metodoPago,

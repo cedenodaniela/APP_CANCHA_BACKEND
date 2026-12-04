@@ -194,11 +194,11 @@ class ProcesosAutomaticosTest {
         }
 
         @Test
-        @DisplayName("dadas reservas pagadas a las 18:00, 19:00, 19:30 y 16:00, cuando son las 17:00, entonces recuerda solo las que empiezan en 2 horas o menos")
+        @DisplayName("dadas reservas pagadas a las 18:00, 19:00, 20:00 y 16:00, cuando son las 17:00, entonces recuerda solo las que empiezan en 2 horas o menos")
         void recuerdaDentroDeLasDosHoras() {
             pagada(1, HOY, "18:00", "19:00");
             pagada(2, HOY, "19:00", "20:00");
-            pagada(3, HOY, "19:30", "20:30");
+            pagada(3, HOY, "20:00", "21:00");
             pagada(4, HOY, "16:00", "17:00");
 
             assertThat(recordar().ejecutar()).isEqualTo(2);
@@ -239,7 +239,7 @@ class ProcesosAutomaticosTest {
         @DisplayName("dadas reservas pagadas que terminaron, que están en curso y de ayer, cuando son las 17:00, entonces completa las terminadas")
         void completaLasTerminadas() {
             pagada(1, HOY, "15:00", "17:00");
-            pagada(2, HOY, "16:30", "17:30");
+            pagada(2, HOY, "16:00", "18:00");
             pagada(3, HOY.minusDays(1), "20:00", "21:00");
             pagada(4, HOY.plusDays(1), "10:00", "11:00");
 

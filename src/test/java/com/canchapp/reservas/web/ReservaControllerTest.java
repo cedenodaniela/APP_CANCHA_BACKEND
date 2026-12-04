@@ -49,7 +49,7 @@ class ReservaControllerTest {
 
     private static final LocalDate FECHA = LocalDate.of(2026, 11, 28);
     private static final String CUERPO = """
-            {"canchaId": 1, "fecha": "2026-11-28", "bloques": ["17:30", "18:00"]}""";
+            {"canchaId": 1, "fecha": "2026-11-28", "bloques": ["17:00", "18:00"]}""";
 
     @Autowired
     private MockMvc mvc;
@@ -64,7 +64,7 @@ class ReservaControllerTest {
             "Banco Pichincha", TipoCuenta.AHORROS, "2201234567", "Complejo Deportivo Calceta");
 
     private static Reserva pendiente() {
-        return Reserva.reconstituir(99L, 7L, 1L, FECHA, 1050, 1110, MetodoPago.TRANSFERENCIA, new BigDecimal("22.50"),
+        return Reserva.reconstituir(99L, 7L, 1L, FECHA, 1020, 1140, MetodoPago.TRANSFERENCIA, new BigDecimal("45.00"),
                 EstadoReserva.PENDIENTE_COMPROBANTE, Instant.parse("2026-11-28T15:00:00Z"),
                 Instant.parse("2026-11-28T15:15:00Z"), null);
     }
@@ -80,8 +80,8 @@ class ReservaControllerTest {
     @Test
     @DisplayName("dado un cliente, cuando cotiza, entonces recibe el total, el plazo para el comprobante y los métodos de pago que puede usar (RF-10)")
     void cotiza() throws Exception {
-        when(reservar.cotizar(7L, 1L, FECHA, List.of("17:30", "18:00")))
-                .thenReturn(new Cotizacion(1L, "Cancha 1", FECHA, 1050, 1110, new BigDecimal("22.50"), 15, List.of(
+        when(reservar.cotizar(7L, 1L, FECHA, List.of("17:00", "18:00")))
+                .thenReturn(new Cotizacion(1L, "Cancha 1", FECHA, 1020, 1140, new BigDecimal("45.00"), 15, List.of(
                         new OpcionPago(MetodoPago.TRANSFERENCIA, true, null),
                         new OpcionPago(MetodoPago.EFECTIVO, false, "Ya tienes una reserva en efectivo por pagar.")),
                         new BigDecimal("10.00"), new BigDecimal("10.00")));
@@ -90,9 +90,9 @@ class ReservaControllerTest {
                         .contentType(MediaType.APPLICATION_JSON).content(CUERPO))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.cancha").value("Cancha 1"))
-                .andExpect(jsonPath("$.inicio").value("17:30"))
-                .andExpect(jsonPath("$.fin").value("18:30"))
-                .andExpect(jsonPath("$.total").value("22.50"))
+                .andExpect(jsonPath("$.inicio").value("17:00"))
+                .andExpect(jsonPath("$.fin").value("19:00"))
+                .andExpect(jsonPath("$.total").value("45.00"))
                 .andExpect(jsonPath("$.minutosParaComprobante").value(15))
                 .andExpect(jsonPath("$.metodosPago[0].metodo").value("TRANSFERENCIA"))
                 .andExpect(jsonPath("$.metodosPago[0].disponible").value(true))
@@ -105,8 +105,8 @@ class ReservaControllerTest {
     @DisplayName("dado un cliente, cuando reserva, entonces recibe 201 con la reserva pendiente de comprobante a su nombre")
     void reserva() throws Exception {
         Instant vence = Instant.parse("2026-11-28T15:15:00Z");
-        Reserva creada = Reserva.reconstituir(99L, 7L, 1L, FECHA, 1050, 1110, MetodoPago.TRANSFERENCIA,
-                new BigDecimal("22.50"), EstadoReserva.PENDIENTE_COMPROBANTE, Instant.parse("2026-11-28T15:00:00Z"),
+        Reserva creada = Reserva.reconstituir(99L, 7L, 1L, FECHA, 1020, 1140, MetodoPago.TRANSFERENCIA,
+                new BigDecimal("45.00"), EstadoReserva.PENDIENTE_COMPROBANTE, Instant.parse("2026-11-28T15:00:00Z"),
                 vence, null);
         when(reservar.reservar(eq(7L), eq(1L), eq(FECHA), any(), any(), eq(false))).thenReturn(new ReservaCreada(creada, "Cancha 1"));
 
@@ -114,9 +114,9 @@ class ReservaControllerTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").value(99))
                 .andExpect(jsonPath("$.estado").value("PENDIENTE_COMPROBANTE"))
-                .andExpect(jsonPath("$.total").value("22.50"))
-                .andExpect(jsonPath("$.inicio").value("17:30"))
-                .andExpect(jsonPath("$.fin").value("18:30"))
+                .andExpect(jsonPath("$.total").value("45.00"))
+                .andExpect(jsonPath("$.inicio").value("17:00"))
+                .andExpect(jsonPath("$.fin").value("19:00"))
                 .andExpect(jsonPath("$.venceComprobanteEn").value("2026-11-28T15:15:00Z"));
     }
 
@@ -160,7 +160,7 @@ class ReservaControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.cancha").value("Cancha 1"))
                 .andExpect(jsonPath("$.estado").value("PENDIENTE_COMPROBANTE"))
-                .andExpect(jsonPath("$.total").value("22.50"))
+                .andExpect(jsonPath("$.total").value("45.00"))
                 .andExpect(jsonPath("$.venceComprobanteEn").value("2026-11-28T15:15:00Z"))
                 .andExpect(jsonPath("$.datosBancarios.banco").value("Banco Pichincha"))
                 .andExpect(jsonPath("$.datosBancarios.tipoCuenta").value("AHORROS"))

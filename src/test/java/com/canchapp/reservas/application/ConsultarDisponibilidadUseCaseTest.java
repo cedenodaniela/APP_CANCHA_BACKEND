@@ -100,21 +100,21 @@ class ConsultarDisponibilidadUseCaseTest {
             assertThat(c.nombre()).isEqualTo("Cancha 1");
         });
         List<BloqueDisponible> bloques = bloquesDeLaPrimera(d);
-        // De 10:00 a 24:00 en bloques de 30 minutos (RN-01, RN-02b).
-        assertThat(bloques).hasSize(28);
-        assertThat(bloques.get(0)).isEqualTo(new BloqueDisponible("10:00", "10:30", false, new BigDecimal("10.00")));
-        assertThat(bloques.get(27).fin()).isEqualTo("24:00");
+        // De 10:00 a 24:00 en bloques de 1 hora (RN-01, RN-02b).
+        assertThat(bloques).hasSize(14);
+        assertThat(bloques.get(0)).isEqualTo(new BloqueDisponible("10:00", "11:00", false, new BigDecimal("20.00")));
+        assertThat(bloques.get(13).fin()).isEqualTo("24:00");
     }
 
     @Test
-    @DisplayName("dadas dos franjas, cuando se consulta, entonces cada bloque cuesta la mitad de su tarifa (RN-03)")
+    @DisplayName("dadas dos franjas, cuando se consulta, entonces cada hora cuesta la tarifa completa de su franja (RN-03)")
     void precioPorFranja() {
         List<BloqueDisponible> bloques = bloquesDeLaPrimera(consultar(1L, HOY));
 
-        assertThat(bloques.get(15).inicio()).isEqualTo("17:30");
-        assertThat(bloques.get(15).precio()).isEqualTo(new BigDecimal("10.00"));
-        assertThat(bloques.get(16).inicio()).isEqualTo("18:00");
-        assertThat(bloques.get(16).precio()).isEqualTo(new BigDecimal("12.50"));
+        assertThat(bloques.get(7).inicio()).isEqualTo("17:00");
+        assertThat(bloques.get(7).precio()).isEqualTo(new BigDecimal("20.00"));
+        assertThat(bloques.get(8).inicio()).isEqualTo("18:00");
+        assertThat(bloques.get(8).precio()).isEqualTo(new BigDecimal("25.00"));
     }
 
     @Test
@@ -129,21 +129,21 @@ class ConsultarDisponibilidadUseCaseTest {
     @Test
     @DisplayName("dada la hora actual, cuando se consulta hoy, entonces no salen los bloques que ya empezaron (RF-06)")
     void bloquesPasadosNoSeOfrecen() {
-        // 12:10 en Calceta: el bloque 12:00–12:30 ya empezó.
+        // 12:10 en Calceta: el bloque 12:00–13:00 ya empezó.
         List<BloqueDisponible> bloques = bloquesDeLaPrimera(consultar(Instant.parse("2026-11-28T17:10:00Z"), 1L, HOY));
 
-        assertThat(bloques.get(0).inicio()).isEqualTo("12:30");
-        assertThat(bloques).hasSize(23);
+        assertThat(bloques.get(0).inicio()).isEqualTo("13:00");
+        assertThat(bloques).hasSize(11);
     }
 
     @Test
     @DisplayName("dada la hora actual, cuando se consulta mañana, entonces salen todos los bloques")
     void mananaSalenTodos() {
-        assertThat(bloquesDeLaPrimera(consultar(Instant.parse("2026-11-28T17:10:00Z"), 1L, HOY.plusDays(1)))).hasSize(28);
+        assertThat(bloquesDeLaPrimera(consultar(Instant.parse("2026-11-28T17:10:00Z"), 1L, HOY.plusDays(1)))).hasSize(14);
     }
 
     @Test
-    @DisplayName("dado un bloqueo de 10:00 a 12:00, cuando se consulta, entonces esos cuatro bloques salen ocupados (RF-05)")
+    @DisplayName("dado un bloqueo de 10:00 a 12:00, cuando se consulta, entonces esos dos bloques salen ocupados (RF-05)")
     void consultaConBloqueo() {
         when(bloqueos.findDesde(HOY)).thenReturn(List.of(
                 new Bloqueo(5L, 1L, HOY, HoraDelDia.de("10:00", "la hora"), HoraDelDia.de("12:00", "la hora"),
@@ -151,9 +151,9 @@ class ConsultarDisponibilidadUseCaseTest {
 
         List<BloqueDisponible> bloques = bloquesDeLaPrimera(consultar(1L, HOY));
 
-        assertThat(bloques.subList(0, 4)).allSatisfy(b -> assertThat(b.ocupado()).isTrue());
-        assertThat(bloques.get(4).inicio()).isEqualTo("12:00");
-        assertThat(bloques.get(4).ocupado()).isFalse();
+        assertThat(bloques.subList(0, 2)).allSatisfy(b -> assertThat(b.ocupado()).isTrue());
+        assertThat(bloques.get(2).inicio()).isEqualTo("12:00");
+        assertThat(bloques.get(2).ocupado()).isFalse();
     }
 
     @Test
@@ -167,14 +167,14 @@ class ConsultarDisponibilidadUseCaseTest {
     }
 
     @Test
-    @DisplayName("dada una reserva activa de 18:00 a 19:00, cuando se consulta, entonces esos bloques salen ocupados (RN-04)")
+    @DisplayName("dada una reserva activa de 18:00 a 20:00, cuando se consulta, entonces esas dos horas salen ocupadas (RN-04)")
     void consultaConReservaActiva() {
-        when(reservas.minutosOcupados(1L, HOY)).thenReturn(Set.of(18 * 60, 18 * 60 + 30));
+        when(reservas.minutosOcupados(1L, HOY)).thenReturn(Set.of(18 * 60, 19 * 60));
 
         List<BloqueDisponible> bloques = bloquesDeLaPrimera(consultar(1L, HOY));
 
         assertThat(bloques).filteredOn(BloqueDisponible::ocupado).extracting(BloqueDisponible::inicio)
-                .containsExactly("18:00", "18:30");
+                .containsExactly("18:00", "19:00");
     }
 
     @Test
@@ -186,7 +186,7 @@ class ConsultarDisponibilidadUseCaseTest {
 
         assertThat(d.canchas()).extracting(ConsultarDisponibilidadUseCase.CanchaDisponible::nombre)
                 .containsExactly("Cancha 1", "Cancha 2");
-        assertThat(d.canchas()).allSatisfy(c -> assertThat(c.bloques()).hasSize(28));
+        assertThat(d.canchas()).allSatisfy(c -> assertThat(c.bloques()).hasSize(14));
     }
 
     @Test
@@ -204,8 +204,8 @@ class ConsultarDisponibilidadUseCaseTest {
 
         List<BloqueDisponible> bloques = bloquesDeLaPrimera(consultar(1L, HOY));
 
-        assertThat(bloques).hasSize(16);
-        assertThat(bloques.get(15).fin()).isEqualTo("18:00");
+        assertThat(bloques).hasSize(8);
+        assertThat(bloques.get(7).fin()).isEqualTo("18:00");
     }
 
     @Test

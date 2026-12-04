@@ -27,6 +27,7 @@ import com.canchapp.reservas.domain.ReservaRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
@@ -143,7 +144,7 @@ class ReservaConcurrenciaTest {
             Callable<Boolean> intento = () -> {
                 salida.await();
                 try {
-                    reservar.reservar(cliente, CANCHA, manana, List.of("20:00", "20:30"));
+                    reservar.reservar(cliente, CANCHA, manana, List.of("20:00", "21:00"));
                     return true;
                 } catch (HorarioOcupadoException e) {
                     return false;
@@ -170,25 +171,25 @@ class ReservaConcurrenciaTest {
     @Test
     @DisplayName("dada una reserva que expiró, cuando otro cliente pide esos bloques, entonces puede reservarlos")
     void reservaExpiradaLiberaElHorario() {
-        Reserva primera = reservar.reservar(clientes.get(0), CANCHA, manana, List.of("21:00", "21:30")).reserva();
-        assertThatThrownBy(() -> reservar.reservar(clientes.get(1), CANCHA, manana, List.of("21:30", "22:00")))
+        Reserva primera = reservar.reservar(clientes.get(0), CANCHA, manana, List.of("21:00", "22:00")).reserva();
+        assertThatThrownBy(() -> reservar.reservar(clientes.get(1), CANCHA, manana, List.of("22:00", "23:00")))
                 .isInstanceOf(HorarioOcupadoException.class);
 
         reservas.guardar(primera.expirar(primera.getVenceComprobanteEn()));
-        Reserva segunda = reservar.reservar(clientes.get(1), CANCHA, manana, List.of("21:30", "22:00")).reserva();
+        Reserva segunda = reservar.reservar(clientes.get(1), CANCHA, manana, List.of("22:00", "23:00")).reserva();
 
         assertThat(segunda.getId()).isNotNull();
-        assertThat(reservas.minutosOcupados(CANCHA, manana)).containsExactlyInAnyOrder(21 * 60 + 30, 22 * 60);
+        assertThat(reservas.minutosOcupados(CANCHA, manana)).containsExactlyInAnyOrder(22 * 60, 23 * 60);
     }
 
     @Test
     @DisplayName("dado un comprobante rechazado, cuando otro cliente pide ese horario, entonces puede reservarlo y el primero tiene su aviso (RN-06)")
     void rechazoLiberaElHorario() {
-        Reserva primera = reservar.reservar(clientes.get(0), CANCHA, manana, List.of("19:00", "19:30")).reserva();
+        Reserva primera = reservar.reservar(clientes.get(0), CANCHA, manana, List.of("19:00")).reserva();
         Reserva enVerificacion = reservas.guardar(primera.subirComprobante(Instant.now()));
 
         verificar.rechazar(enVerificacion.getId(), "El monto no coincide");
-        Reserva segunda = reservar.reservar(clientes.get(1), CANCHA, manana, List.of("19:00", "19:30")).reserva();
+        Reserva segunda = reservar.reservar(clientes.get(1), CANCHA, manana, List.of("19:00")).reserva();
 
         assertThat(segunda.getId()).isNotNull();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM aviso WHERE usuario_id = ? AND tipo = 'COMPROBANTE_RECHAZADO'",
@@ -198,7 +199,7 @@ class ReservaConcurrenciaTest {
     @Test
     @DisplayName("dados dos administradores con la misma reserva abierta, cuando los dos la revisan, entonces solo vale el primero")
     void dosAdministradores() {
-        Reserva creada = reservar.reservar(clientes.get(0), CANCHA, manana, List.of("22:00", "22:30")).reserva();
+        Reserva creada = reservar.reservar(clientes.get(0), CANCHA, manana, List.of("22:00")).reserva();
         Reserva enVerificacion = reservas.guardar(creada.subirComprobante(Instant.now()));
         // Los dos leyeron la misma versión de la reserva.
         Reserva vistaDelPrimero = reservas.buscar(enVerificacion.getId()).orElseThrow();
@@ -210,7 +211,7 @@ class ReservaConcurrenciaTest {
                 .isInstanceOf(ReservaModificadaException.class);
         Reserva guardada = reservas.buscar(enVerificacion.getId()).orElseThrow();
         assertThat(guardada.getEstado()).isEqualTo(EstadoReserva.PAGADA);
-        assertThat(reservas.minutosOcupados(CANCHA, manana)).contains(22 * 60, 22 * 60 + 30);
+        assertThat(reservas.minutosOcupados(CANCHA, manana)).contains(22 * 60);
     }
 
     @Test
@@ -225,7 +226,7 @@ class ReservaConcurrenciaTest {
         assertThat(expirar.ejecutar()).isZero();
 
         assertThat(reservas.buscar(vencida.getId()).orElseThrow().getEstado()).isEqualTo(EstadoReserva.EXPIRADA);
-        assertThat(reservas.minutosOcupados(CANCHA, manana)).doesNotContain(17 * 60, 17 * 60 + 30);
+        assertThat(reservas.minutosOcupados(CANCHA, manana)).doesNotContain(17 * 60);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM aviso WHERE reserva_id = ? AND tipo = 'RESERVA_EXPIRADA'",
                 Integer.class, vencida.getId())).isEqualTo(1);
     }
@@ -233,7 +234,7 @@ class ReservaConcurrenciaTest {
     @Test
     @DisplayName("dado un aviso de una sola vez, cuando se intenta guardar de nuevo, entonces el índice de V9 lo impide (RF-13)")
     void avisoUnaSolaVez() {
-        Reserva r = reservar.reservar(clientes.get(0), CANCHA, manana, List.of("12:00", "12:30")).reserva();
+        Reserva r = reservar.reservar(clientes.get(0), CANCHA, manana, List.of("12:00")).reserva();
         Aviso aviso = new Aviso(clientes.get(0), r.getId(), TipoAviso.POR_EXPIRAR, "Sube tu comprobante", "Te quedan 5 minutos.",
                 Instant.now());
 
@@ -252,9 +253,9 @@ class ReservaConcurrenciaTest {
     void misReservas() {
         Long ana = clientes.get(0);
         Long luis = clientes.get(1);
-        Reserva tarde = reservar.reservar(ana, CANCHA, manana, List.of("21:00", "21:30")).reserva();
-        Reserva temprano = reservar.reservar(ana, CANCHA, manana, List.of("10:00", "10:30")).reserva();
-        reservar.reservar(luis, CANCHA, manana, List.of("15:00", "15:30"));
+        Reserva tarde = reservar.reservar(ana, CANCHA, manana, List.of("21:00")).reserva();
+        Reserva temprano = reservar.reservar(ana, CANCHA, manana, List.of("10:00")).reserva();
+        reservar.reservar(luis, CANCHA, manana, List.of("15:00"));
         // 21 reservas cerradas de Ana: una página completa de 20 y una más.
         for (int i = 0; i < 21; i++) {
             Reserva vieja = Reserva.nueva(ana, CANCHA, manana, 12 * 60, 13 * 60, MetodoPago.TRANSFERENCIA,
@@ -278,17 +279,17 @@ class ReservaConcurrenciaTest {
     @DisplayName("dada una reserva en efectivo por pagar, cuando reserva otra en efectivo, entonces no puede; tras una inasistencia queda limitado a transferencia (RN-07, RN-08)")
     void efectivo() {
         Long ana = clientes.get(0);
-        Reserva primera = reservar.reservar(ana, CANCHA, manana, List.of("16:00", "16:30"), MetodoPago.EFECTIVO).reserva();
+        Reserva primera = reservar.reservar(ana, CANCHA, manana, List.of("16:00"), MetodoPago.EFECTIVO).reserva();
         assertThat(primera.getEstado()).isEqualTo(EstadoReserva.CONFIRMADA);
 
-        assertThatThrownBy(() -> reservar.reservar(ana, CANCHA, manana, List.of("17:00", "17:30"), MetodoPago.EFECTIVO))
+        assertThatThrownBy(() -> reservar.reservar(ana, CANCHA, manana, List.of("17:00"), MetodoPago.EFECTIVO))
                 .hasFieldOrPropertyWithValue("codigo", "EFECTIVO_NO_DISPONIBLE");
 
         cobrarEfectivo.marcarInasistencia(primera.getId());
         // Ya no tiene una por pagar, pero la inasistencia la limita (la política inicial de V3 limita).
-        assertThatThrownBy(() -> reservar.reservar(ana, CANCHA, manana, List.of("17:00", "17:30"), MetodoPago.EFECTIVO))
+        assertThatThrownBy(() -> reservar.reservar(ana, CANCHA, manana, List.of("17:00"), MetodoPago.EFECTIVO))
                 .hasMessage("Por una inasistencia anterior, solo puedes reservar pagando por transferencia.");
-        assertThat(reservar.reservar(ana, CANCHA, manana, List.of("17:00", "17:30"), MetodoPago.TRANSFERENCIA)
+        assertThat(reservar.reservar(ana, CANCHA, manana, List.of("17:00"), MetodoPago.TRANSFERENCIA)
                 .reserva().getEstado()).isEqualTo(EstadoReserva.PENDIENTE_COMPROBANTE);
     }
 
@@ -296,7 +297,7 @@ class ReservaConcurrenciaTest {
     @DisplayName("dada una reserva pagada, cuando el cliente la cancela, entonces el horario se libera y el total queda como saldo; una segunda cancelación no acredita otra vez (RF-12)")
     void cancelarPagada() {
         Long ana = clientes.get(0);
-        Reserva r = reservar.reservar(ana, CANCHA, manana, List.of("18:00", "18:30"), MetodoPago.EFECTIVO).reserva();
+        Reserva r = reservar.reservar(ana, CANCHA, manana, List.of("18:00"), MetodoPago.EFECTIVO).reserva();
         Reserva pagada = cobrarEfectivo.registrarPago(r.getId());
 
         CancelarReservaUseCase.Cancelacion c = cancelarReserva.ejecutar(pagada.getId(), ana);
@@ -306,7 +307,7 @@ class ReservaConcurrenciaTest {
         assertThat(saldos.saldoDe(ana)).isEqualByComparingTo(pagada.getTotal());
         assertThat(saldos.ultimosMovimientos(ana, 10)).singleElement()
                 .satisfies(m -> assertThat(m.reservaId()).isEqualTo(pagada.getId()));
-        assertThat(reservas.minutosOcupados(CANCHA, manana)).doesNotContain(18 * 60, 18 * 60 + 30);
+        assertThat(reservas.minutosOcupados(CANCHA, manana)).doesNotContain(18 * 60);
         assertThatThrownBy(() -> cancelarReserva.ejecutar(pagada.getId(), ana))
                 .hasFieldOrPropertyWithValue("codigo", "TRANSICION_INVALIDA");
         assertThat(saldos.saldoDe(ana)).isEqualByComparingTo(pagada.getTotal());
@@ -321,7 +322,7 @@ class ReservaConcurrenciaTest {
         Long ana = clientes.get(0);
         saldos.acreditar(ana, null, TipoMovimientoSaldo.CANCELACION, new BigDecimal("25.00"), Instant.now());
 
-        Reserva r = reservar.reservar(ana, CANCHA, manana, List.of("10:00", "10:30"), MetodoPago.TRANSFERENCIA, true).reserva();
+        Reserva r = reservar.reservar(ana, CANCHA, manana, List.of("10:00"), MetodoPago.TRANSFERENCIA, true).reserva();
 
         assertThat(r.getEstado()).isEqualTo(EstadoReserva.PAGADA);
         assertThat(r.getMetodoPago()).isEqualTo(MetodoPago.SALDO_FAVOR);
@@ -355,7 +356,7 @@ class ReservaConcurrenciaTest {
         ExecutorService hilos = Executors.newFixedThreadPool(2);
         CountDownLatch salida = new CountDownLatch(1);
         List<Future<Boolean>> resultados = new ArrayList<>();
-        for (List<String> bloques : List.of(List.of("10:00", "10:30"), List.of("11:00", "11:30"))) {
+        for (List<String> bloques : List.of(List.of("10:00"), List.of("11:00"))) {
             resultados.add(hilos.submit(() -> {
                 salida.await();
                 try {
@@ -389,9 +390,9 @@ class ReservaConcurrenciaTest {
     @DisplayName("dada una reserva en efectivo pagada y otra cancelada con saldo, cuando se pide el reporte de mañana, entonces los números salen de la base de datos (RF-17)")
     void reporteContraLaBase() {
         Long ana = clientes.get(0);
-        Reserva cobrada = reservar.reservar(ana, CANCHA, manana, List.of("10:00", "10:30"), MetodoPago.EFECTIVO).reserva();
+        Reserva cobrada = reservar.reservar(ana, CANCHA, manana, List.of("10:00"), MetodoPago.EFECTIVO).reserva();
         cobrarEfectivo.registrarPago(cobrada.getId());
-        Reserva otra = reservar.reservar(clientes.get(1), CANCHA, manana, List.of("12:00", "12:30"), MetodoPago.EFECTIVO).reserva();
+        Reserva otra = reservar.reservar(clientes.get(1), CANCHA, manana, List.of("12:00"), MetodoPago.EFECTIVO).reserva();
         cobrarEfectivo.registrarPago(otra.getId());
         cancelarReserva.ejecutar(otra.getId(), clientes.get(1));
 
@@ -435,5 +436,19 @@ class ReservaConcurrenciaTest {
         assertThat(dispositivos.tokensDe(beto)).containsExactly("token-del-celular");
         registrarDispositivo.eliminar(beto, "token-del-celular");
         assertThat(dispositivos.tokensDe(beto)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("dada la base de datos, cuando se intenta guardar una media hora en una reserva, una tarifa, un bloqueo o el horario, entonces lo rechaza: los bloques son de 1 hora (RN-01, V13)")
+    void laBaseSoloAceptaHorasEnteras() {
+        assertThatThrownBy(() -> jdbc.update("INSERT INTO tarifa (dias_semana, inicio_minutos, fin_minutos, precio_hora) "
+                + "VALUES (127, 630, 720, 20.00)")).isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> jdbc.update("INSERT INTO bloqueo (cancha_id, fecha, inicio_minutos, fin_minutos, motivo) "
+                + "VALUES (1, ?, 600, 630, 'Prueba')", manana)).isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> jdbc.update("UPDATE horario_atencion SET apertura_minutos = 630 WHERE dia_semana = 1"))
+                .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> jdbc.update("INSERT INTO reserva (cliente_id, cancha_id, fecha, inicio_minutos, fin_minutos, "
+                + "metodo_pago, total, estado, fecha_creacion) VALUES (?, 1, ?, 630, 750, 'EFECTIVO', 20.00, 'CONFIRMADA', NOW())",
+                clientes.get(0), manana)).isInstanceOf(DataIntegrityViolationException.class);
     }
 }
