@@ -30,7 +30,7 @@ import java.util.Set;
 /**
  * Consulta de disponibilidad (RF-06).
  * <p>
- * Devuelve, para una fecha, los bloques de 30 minutos de cada cancha activa con su estado (libre u
+ * Devuelve, para una fecha, los bloques de 1 hora de cada cancha activa con su estado (libre u
  * ocupado) y su precio (RN-03). El resultado se arma cruzando el horario de atención del día
  * (RN-02b), las tarifas del día (RN-03), los bloqueos de esa fecha (RF-05) y las reservas activas
  * (RF-07): un bloque queda ocupado si un bloqueo o una reserva activa lo cubre.
@@ -59,7 +59,7 @@ public class ConsultarDisponibilidadUseCase {
     public record CanchaDisponible(Long canchaId, String nombre, List<BloqueDisponible> bloques) {
     }
 
-    /** Un bloque de 30 minutos con su estado y su precio (RN-01, RN-03). */
+    /** Un bloque de 1 hora con su estado y su precio (RN-01, RN-03). */
     public record BloqueDisponible(String inicio, String fin, boolean ocupado, BigDecimal precio) {
     }
 
@@ -129,7 +129,7 @@ public class ConsultarDisponibilidadUseCase {
     }
 
     /**
-     * Bloques del día para una cancha, de la apertura al cierre (RN-02b) en bloques de 30 minutos
+     * Bloques del día para una cancha, de la apertura al cierre (RN-02b) en bloques de 1 hora
      * (RN-01). Salta los que ya empezaron y los que no tienen tarifa.
      */
     private List<BloqueDisponible> bloquesDe(Long canchaId, LocalDate fecha, HorarioDia dia, List<Tarifa> tarifasDelDia,
@@ -166,9 +166,10 @@ public class ConsultarDisponibilidadUseCase {
     }
 
     /**
-     * Cada bloque de 30 minutos cuesta la mitad de la tarifa por hora de su franja (RN-03). Las
-     * franjas empiezan y terminan en bloques de 30 minutos y no se superponen (RF-05), así que un
-     * bloque cae entero en una sola franja.
+     * Cada bloque cuesta la tarifa por hora de su franja por la parte de hora que dura: con bloques de
+     * 1 hora, la tarifa completa (RN-03). Las franjas empiezan y terminan en horas en punto y no se
+     * superponen (RF-05), así que un bloque cae entero en una sola franja; una reserva que cruza dos
+     * franjas suma cada hora con su precio.
      *
      * @return vacío si ninguna tarifa cubre el bloque
      */
@@ -176,6 +177,7 @@ public class ConsultarDisponibilidadUseCase {
         return tarifasDelDia.stream()
                 .filter(tarifa -> tarifa.getInicio().minutos() <= inicio && fin <= tarifa.getFin().minutos())
                 .findFirst()
-                .map(tarifa -> tarifa.getPrecioHora().divide(BigDecimal.valueOf(2), 2, RoundingMode.HALF_UP));
+                .map(tarifa -> tarifa.getPrecioHora().multiply(BigDecimal.valueOf(fin - inicio))
+                        .divide(BigDecimal.valueOf(60), 2, RoundingMode.HALF_UP));
     }
 }

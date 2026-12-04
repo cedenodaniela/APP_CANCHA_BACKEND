@@ -34,7 +34,7 @@ public class DisponibilidadController {
     public record CanchaDisponibleRespuesta(Long id, String nombre, List<BloqueRespuesta> bloques) {
     }
 
-    /** Un bloque de 30 minutos. El precio va como texto con escala 2 («10.00»), igual que las tarifas. */
+    /** Un bloque de 1 hora. El precio va como texto con escala 2 («10.00»), igual que las tarifas. */
     public record BloqueRespuesta(String inicio, String fin, boolean ocupado,
                                   @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal precio) {
     }

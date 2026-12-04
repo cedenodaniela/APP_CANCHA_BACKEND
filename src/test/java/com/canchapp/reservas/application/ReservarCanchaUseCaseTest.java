@@ -110,13 +110,13 @@ class ReservarCanchaUseCaseTest {
     }
 
     @Test
-    @DisplayName("dados 17:30 y 18:00, cuando se cotiza, entonces el total suma cada bloque según su franja: $22.50 (RN-03)")
+    @DisplayName("dadas las 17:00 y las 18:00, cuando se cotiza, entonces cada hora cobra su franja y se suman: $20 + $25 = $45 (RN-03)")
     void cotizaPorFranja() {
-        Cotizacion c = caso.cotizar(1L, HOY, List.of("17:30", "18:00"));
+        Cotizacion c = caso.cotizar(1L, HOY, List.of("17:00", "18:00"));
 
-        assertThat(c.total()).isEqualTo(new BigDecimal("22.50"));
-        assertThat(c.minutoInicio()).isEqualTo(17 * 60 + 30);
-        assertThat(c.minutoFin()).isEqualTo(18 * 60 + 30);
+        assertThat(c.total()).isEqualTo(new BigDecimal("45.00"));
+        assertThat(c.minutoInicio()).isEqualTo(17 * 60);
+        assertThat(c.minutoFin()).isEqualTo(19 * 60);
         assertThat(c.cancha()).isEqualTo("Cancha 1");
         assertThat(c.minutosParaComprobante()).isEqualTo(15);
         verify(reservas, never()).guardar(any());
@@ -125,14 +125,14 @@ class ReservarCanchaUseCaseTest {
     @Test
     @DisplayName("dados bloques libres, cuando se reserva, entonces queda PENDIENTE_COMPROBANTE por transferencia con 15 minutos para el comprobante (RN-05)")
     void reservaPorTransferencia() {
-        ReservaCreada creada = caso.reservar(CLIENTE, 1L, HOY, List.of("18:00", "17:30"));
+        ReservaCreada creada = caso.reservar(CLIENTE, 1L, HOY, List.of("18:00", "17:00"));
 
         Reserva r = creada.reserva();
         assertThat(r.getId()).isEqualTo(99L);
         assertThat(r.getClienteId()).isEqualTo(CLIENTE);
         assertThat(r.getEstado()).isEqualTo(EstadoReserva.PENDIENTE_COMPROBANTE);
         assertThat(r.getMetodoPago()).isEqualTo(MetodoPago.TRANSFERENCIA);
-        assertThat(r.getTotal()).isEqualTo(new BigDecimal("22.50"));
+        assertThat(r.getTotal()).isEqualTo(new BigDecimal("45.00"));
         assertThat(r.getVenceComprobanteEn()).isEqualTo(AHORA.plus(Duration.ofMinutes(15)));
         assertThat(creada.cancha()).isEqualTo("Cancha 1");
     }
@@ -140,21 +140,39 @@ class ReservarCanchaUseCaseTest {
     @Test
     @DisplayName("dado un bloque repetido, cuando se reserva, entonces se cuenta una sola vez")
     void bloqueRepetido() {
-        assertThat(caso.cotizar(1L, HOY, List.of("10:00", "10:30", "10:00")).total()).isEqualTo(new BigDecimal("20.00"));
+        assertThat(caso.cotizar(1L, HOY, List.of("10:00", "11:00", "10:00")).total()).isEqualTo(new BigDecimal("40.00"));
     }
 
     @Test
-    @DisplayName("dado un solo bloque, cuando se reserva, entonces se rechaza: la reserva mínima es de 1 hora (RN-01)")
+    @DisplayName("dada una sola hora, cuando se reserva, entonces se acepta: la reserva mínima es de 1 hora (RN-01)")
     void unSoloBloque() {
+        Reserva r = caso.reservar(CLIENTE, 1L, HOY, List.of("18:00")).reserva();
+
+        assertThat(r.getMinutoInicio()).isEqualTo(18 * 60);
+        assertThat(r.getMinutoFin()).isEqualTo(19 * 60);
+        assertThat(r.getTotal()).isEqualTo(new BigDecimal("25.00"));
+    }
+
+    @Test
+    @DisplayName("dada una hora que no es en punto, como 17:30, cuando se reserva, entonces se rechaza: los bloques son de 1 hora (RN-01)")
+    void horaQueNoEsEnPunto() {
         assertThatThrownBy(() -> caso.reservar(CLIENTE, 1L, HOY, List.of("17:30")))
-                .isInstanceOf(ReservaInvalidaException.class)
-                .hasMessageContaining("mínima es de 1 hora");
+                .isInstanceOf(HorarioInvalidoException.class)
+                .hasMessageContaining("horas en punto");
+        verify(reservas, never()).guardar(any());
+    }
+
+    @Test
+    @DisplayName("dada una lista sin horas, cuando se reserva, entonces se rechaza")
+    void sinHoras() {
+        assertThatThrownBy(() -> caso.reservar(CLIENTE, 1L, HOY, List.of()))
+                .isInstanceOf(ReservaInvalidaException.class);
     }
 
     @Test
     @DisplayName("dados bloques con un hueco, cuando se reserva, entonces se rechaza: deben ser consecutivos (RN-01)")
     void bloquesConHueco() {
-        assertThatThrownBy(() -> caso.reservar(CLIENTE, 1L, HOY, List.of("17:00", "18:00")))
+        assertThatThrownBy(() -> caso.reservar(CLIENTE, 1L, HOY, List.of("17:00", "19:00")))
                 .isInstanceOf(ReservaInvalidaException.class)
                 .hasMessage("Elige bloques seguidos, sin huecos entre ellos.");
     }
@@ -164,7 +182,7 @@ class ReservarCanchaUseCaseTest {
     void bloqueOcupado() {
         when(reservas.minutosOcupados(1L, HOY)).thenReturn(Set.of(18 * 60));
 
-        assertThatThrownBy(() -> caso.reservar(CLIENTE, 1L, HOY, List.of("17:30", "18:00")))
+        assertThatThrownBy(() -> caso.reservar(CLIENTE, 1L, HOY, List.of("17:00", "18:00")))
                 .isInstanceOf(HorarioOcupadoException.class);
         verify(reservas, never()).guardar(any());
     }
@@ -174,7 +192,7 @@ class ReservarCanchaUseCaseTest {
     void carreraEnLaBaseDeDatos() {
         doThrow(new HorarioOcupadoException()).when(reservas).guardar(any());
 
-        assertThatThrownBy(() -> caso.reservar(CLIENTE, 1L, HOY, List.of("17:30", "18:00")))
+        assertThatThrownBy(() -> caso.reservar(CLIENTE, 1L, HOY, List.of("17:00", "18:00")))
                 .isInstanceOf(HorarioOcupadoException.class)
                 .hasMessage("Este horario ya fue reservado. Elige otro.");
     }
@@ -182,7 +200,7 @@ class ReservarCanchaUseCaseTest {
     @Test
     @DisplayName("dado un bloque antes de la apertura, cuando se reserva, entonces se rechaza (RN-02b)")
     void fueraDelHorario() {
-        assertThatThrownBy(() -> caso.reservar(CLIENTE, 1L, HOY, List.of("09:00", "09:30")))
+        assertThatThrownBy(() -> caso.reservar(CLIENTE, 1L, HOY, List.of("09:00", "10:00")))
                 .isInstanceOf(ReservaInvalidaException.class)
                 .hasMessage("El bloque de las 09:00 no está disponible para reservar.");
     }
@@ -190,7 +208,7 @@ class ReservarCanchaUseCaseTest {
     @Test
     @DisplayName("dada una fecha fuera de la anticipación, cuando se reserva, entonces se rechaza (RN-02)")
     void fueraDeAnticipacion() {
-        assertThatThrownBy(() -> caso.reservar(CLIENTE, 1L, HOY.plusDays(4), List.of("17:30", "18:00")))
+        assertThatThrownBy(() -> caso.reservar(CLIENTE, 1L, HOY.plusDays(4), List.of("17:00", "18:00")))
                 .isInstanceOf(ReservaInvalidaException.class);
     }
 
@@ -204,9 +222,9 @@ class ReservarCanchaUseCaseTest {
     @Test
     @DisplayName("dada una solicitud sin cancha, sin fecha o sin bloques, cuando se reserva, entonces se pide el dato")
     void faltanDatos() {
-        assertThatThrownBy(() -> caso.reservar(CLIENTE, null, HOY, List.of("17:30", "18:00")))
+        assertThatThrownBy(() -> caso.reservar(CLIENTE, null, HOY, List.of("17:00", "18:00")))
                 .hasMessage("Elige la cancha.");
-        assertThatThrownBy(() -> caso.reservar(CLIENTE, 1L, null, List.of("17:30", "18:00")))
+        assertThatThrownBy(() -> caso.reservar(CLIENTE, 1L, null, List.of("17:00", "18:00")))
                 .hasMessage("Elige la fecha.");
         assertThatThrownBy(() -> caso.reservar(CLIENTE, 1L, HOY, List.of()))
                 .hasMessage("Elige los bloques que quieres reservar.");
@@ -219,7 +237,7 @@ class ReservarCanchaUseCaseTest {
     @Test
     @DisplayName("dado un cliente que puede pagar en efectivo, cuando cotiza, entonces se le ofrecen transferencia y efectivo (RF-10)")
     void cotizaConMetodos() {
-        Cotizacion c = caso.cotizar(CLIENTE, 1L, HOY, List.of("17:30", "18:00"));
+        Cotizacion c = caso.cotizar(CLIENTE, 1L, HOY, List.of("17:00", "18:00"));
 
         assertThat(c.metodosPago()).containsExactly(
                 new OpcionPago(MetodoPago.TRANSFERENCIA, true, null),
@@ -231,7 +249,7 @@ class ReservarCanchaUseCaseTest {
     void efectivoAgotado() {
         when(reservas.contarEfectivoPorPagar(CLIENTE)).thenReturn(1);
 
-        OpcionPago efectivo = caso.cotizar(CLIENTE, 1L, HOY, List.of("17:30", "18:00")).metodosPago().get(1);
+        OpcionPago efectivo = caso.cotizar(CLIENTE, 1L, HOY, List.of("17:00", "18:00")).metodosPago().get(1);
 
         assertThat(efectivo.disponible()).isFalse();
         assertThat(efectivo.motivo()).contains("en efectivo por pagar");
@@ -240,12 +258,12 @@ class ReservarCanchaUseCaseTest {
     @Test
     @DisplayName("dado un cliente que puede, cuando reserva en efectivo, entonces queda CONFIRMADA sin plazo de comprobante (RF-10)")
     void reservaEnEfectivo() {
-        Reserva r = caso.reservar(CLIENTE, 1L, HOY, List.of("17:30", "18:00"), MetodoPago.EFECTIVO).reserva();
+        Reserva r = caso.reservar(CLIENTE, 1L, HOY, List.of("17:00", "18:00"), MetodoPago.EFECTIVO).reserva();
 
         assertThat(r.getEstado()).isEqualTo(EstadoReserva.CONFIRMADA);
         assertThat(r.getMetodoPago()).isEqualTo(MetodoPago.EFECTIVO);
         assertThat(r.getVenceComprobanteEn()).isNull();
-        assertThat(r.getTotal()).isEqualTo(new BigDecimal("22.50"));
+        assertThat(r.getTotal()).isEqualTo(new BigDecimal("45.00"));
     }
 
     @Test
@@ -253,12 +271,12 @@ class ReservarCanchaUseCaseTest {
     void inasistenciaLimita() {
         when(reservas.contarInasistencias(CLIENTE)).thenReturn(1);
 
-        assertThatThrownBy(() -> caso.reservar(CLIENTE, 1L, HOY, List.of("17:30", "18:00"), MetodoPago.EFECTIVO))
+        assertThatThrownBy(() -> caso.reservar(CLIENTE, 1L, HOY, List.of("17:00", "18:00"), MetodoPago.EFECTIVO))
                 .isInstanceOf(ReservaInvalidaException.class)
                 .hasFieldOrPropertyWithValue("codigo", "EFECTIVO_NO_DISPONIBLE");
         verify(reservas, never()).guardar(any());
         // Por transferencia sí puede.
-        assertThat(caso.reservar(CLIENTE, 1L, HOY, List.of("17:30", "18:00"), MetodoPago.TRANSFERENCIA).reserva().getEstado())
+        assertThat(caso.reservar(CLIENTE, 1L, HOY, List.of("17:00", "18:00"), MetodoPago.TRANSFERENCIA).reserva().getEstado())
                 .isEqualTo(EstadoReserva.PENDIENTE_COMPROBANTE);
     }
 
@@ -267,46 +285,46 @@ class ReservarCanchaUseCaseTest {
     void saldoNoAlcanza() {
         when(saldo.disponible(CLIENTE)).thenReturn(new BigDecimal("5.00"));
 
-        assertThatThrownBy(() -> caso.reservar(CLIENTE, 1L, HOY, List.of("17:30", "18:00"), MetodoPago.SALDO_FAVOR))
+        assertThatThrownBy(() -> caso.reservar(CLIENTE, 1L, HOY, List.of("17:00", "18:00"), MetodoPago.SALDO_FAVOR))
                 .isInstanceOf(ReservaInvalidaException.class)
                 .hasMessageContaining("no alcanza");
     }
 
     @Test
-    @DisplayName("dado un saldo de $10, cuando cotiza 17:30–18:30 ($22.50), entonces se le ofrece aplicar $10 y pagar $12.50 (RF-11)")
+    @DisplayName("dado un saldo de $10, cuando cotiza 17:00–19:00 ($45), entonces se le ofrece aplicar $10 y pagar $35 (RF-11)")
     void cotizaConSaldo() {
         when(saldo.disponible(CLIENTE)).thenReturn(new BigDecimal("10.00"));
 
-        Cotizacion c = caso.cotizar(CLIENTE, 1L, HOY, List.of("17:30", "18:00"));
+        Cotizacion c = caso.cotizar(CLIENTE, 1L, HOY, List.of("17:00", "18:00"));
 
         assertThat(c.saldoDisponible()).isEqualByComparingTo("10.00");
         assertThat(c.saldoAplicable()).isEqualByComparingTo("10.00");
-        assertThat(c.montoConSaldo()).isEqualByComparingTo("12.50");
+        assertThat(c.montoConSaldo()).isEqualByComparingTo("35.00");
     }
 
     @Test
-    @DisplayName("dado un saldo de $10, cuando reserva usándolo, entonces se descuentan $10, quedan $12.50 por transferencia y todo va en una transacción (RF-11)")
+    @DisplayName("dado un saldo de $10, cuando reserva usándolo, entonces se descuentan $10, quedan $35 por transferencia y todo va en una transacción (RF-11)")
     void reservaConSaldoParcial() {
         when(saldo.disponible(CLIENTE)).thenReturn(new BigDecimal("10.00"));
 
-        Reserva r = caso.reservar(CLIENTE, 1L, HOY, List.of("17:30", "18:00"), MetodoPago.TRANSFERENCIA, true).reserva();
+        Reserva r = caso.reservar(CLIENTE, 1L, HOY, List.of("17:00", "18:00"), MetodoPago.TRANSFERENCIA, true).reserva();
 
         assertThat(r.getEstado()).isEqualTo(EstadoReserva.PENDIENTE_COMPROBANTE);
         assertThat(r.getSaldoAplicado()).isEqualByComparingTo("10.00");
-        assertThat(r.montoAPagar()).isEqualByComparingTo("12.50");
+        assertThat(r.montoAPagar()).isEqualByComparingTo("35.00");
         verify(saldo).usar(eq(CLIENTE), eq(99L), argThat(m -> m.compareTo(new BigDecimal("10.00")) == 0), any());
     }
 
     @Test
-    @DisplayName("dado un saldo de $30, cuando reserva $22.50 usándolo, entonces queda PAGADA con saldo y solo se descuentan $22.50 (RF-11)")
+    @DisplayName("dado un saldo de $50, cuando reserva $45 usándolo, entonces queda PAGADA con saldo y solo se descuentan $45 (RF-11)")
     void saldoCubreTodo() {
-        when(saldo.disponible(CLIENTE)).thenReturn(new BigDecimal("30.00"));
+        when(saldo.disponible(CLIENTE)).thenReturn(new BigDecimal("50.00"));
 
-        Reserva r = caso.reservar(CLIENTE, 1L, HOY, List.of("17:30", "18:00"), MetodoPago.TRANSFERENCIA, true).reserva();
+        Reserva r = caso.reservar(CLIENTE, 1L, HOY, List.of("17:00", "18:00"), MetodoPago.TRANSFERENCIA, true).reserva();
 
         assertThat(r.getEstado()).isEqualTo(EstadoReserva.PAGADA);
         assertThat(r.getMetodoPago()).isEqualTo(MetodoPago.SALDO_FAVOR);
-        verify(saldo).usar(eq(CLIENTE), eq(99L), argThat(m -> m.compareTo(new BigDecimal("22.50")) == 0), any());
+        verify(saldo).usar(eq(CLIENTE), eq(99L), argThat(m -> m.compareTo(new BigDecimal("45.00")) == 0), any());
     }
 
     @Test
@@ -314,7 +332,7 @@ class ReservarCanchaUseCaseTest {
     void sinUsarSaldo() {
         when(saldo.disponible(CLIENTE)).thenReturn(new BigDecimal("30.00"));
 
-        Reserva r = caso.reservar(CLIENTE, 1L, HOY, List.of("17:30", "18:00"), MetodoPago.TRANSFERENCIA, false).reserva();
+        Reserva r = caso.reservar(CLIENTE, 1L, HOY, List.of("17:00", "18:00"), MetodoPago.TRANSFERENCIA, false).reserva();
 
         assertThat(r.getSaldoAplicado()).isZero();
         verify(saldo, never()).usar(any(), any(), any(), any());
@@ -323,10 +341,10 @@ class ReservarCanchaUseCaseTest {
     @Test
     @DisplayName("dado un cliente, cuando reserva, entonces se avisa a los administradores de la nueva reserva (RF-16)")
     void avisaNuevaReserva() {
-        ReservaCreada creada = caso.reservar(CLIENTE, 1L, HOY.plusDays(1), List.of("18:00", "18:30"), MetodoPago.EFECTIVO);
+        ReservaCreada creada = caso.reservar(CLIENTE, 1L, HOY.plusDays(1), List.of("18:00", "19:00"), MetodoPago.EFECTIVO);
 
         verify(notificador).notificarAdministradores(eq(creada.reserva().getId()), eq(TipoAviso.NUEVA_RESERVA),
-                eq("Nueva reserva"), argThat(m -> m.contains("Cancha 1") && m.contains("18:00 a 19:00")
+                eq("Nueva reserva"), argThat(m -> m.contains("Cancha 1") && m.contains("18:00 a 20:00")
                         && m.contains("efectivo")), eq(AHORA));
     }
 }

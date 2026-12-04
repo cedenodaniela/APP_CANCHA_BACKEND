@@ -27,9 +27,9 @@ class ReservaTest {
     private static final int MINUTOS_EXPIRACION = 15;
     private static final int HORAS_CANCELACION = 3;
 
-    /** Mañana de 18:00 a 19:30 (3 bloques). */
+    /** Mañana de 18:00 a 20:00 (2 bloques de 1 hora a $25). */
     private static Reserva nueva(MetodoPago metodo) {
-        return Reserva.nueva(7L, 1L, MANANA, 18 * 60, 19 * 60 + 30, metodo, new BigDecimal("37.5"), AHORA, MINUTOS_EXPIRACION);
+        return Reserva.nueva(7L, 1L, MANANA, 18 * 60, 20 * 60, metodo, new BigDecimal("50.00"), AHORA, MINUTOS_EXPIRACION);
     }
 
     @Nested
@@ -43,7 +43,7 @@ class ReservaTest {
 
             assertThat(r.getEstado()).isEqualTo(EstadoReserva.PENDIENTE_COMPROBANTE);
             assertThat(r.getVenceComprobanteEn()).isEqualTo(AHORA.plus(Duration.ofMinutes(15)));
-            assertThat(r.getTotal()).isEqualByComparingTo("37.50");
+            assertThat(r.getTotal()).isEqualByComparingTo("50.00");
             assertThat(r.getTotal().scale()).isEqualTo(2);
             assertThat(r.bloqueaHorario()).isTrue();
         }
@@ -64,17 +64,21 @@ class ReservaTest {
         }
 
         @Test
-        @DisplayName("dado un solo bloque, cuando se reserva, entonces se rechaza: la mínima es 1 hora (RN-01)")
+        @DisplayName("dada una reserva sin ninguna hora, cuando se reserva, entonces se rechaza: la mínima es 1 hora (RN-01)")
         void minimoUnaHora() {
-            assertThatThrownBy(() -> Reserva.nueva(7L, 1L, MANANA, 18 * 60, 18 * 60 + 30, MetodoPago.EFECTIVO,
-                    new BigDecimal("12.50"), AHORA, MINUTOS_EXPIRACION))
+            assertThatThrownBy(() -> Reserva.nueva(7L, 1L, MANANA, 18 * 60, 18 * 60, MetodoPago.EFECTIVO,
+                    new BigDecimal("25.00"), AHORA, MINUTOS_EXPIRACION))
                     .isInstanceOf(ReservaInvalidaException.class)
                     .hasMessage("La reserva mínima es de 1 hora.");
         }
 
         @Test
-        @DisplayName("dado un inicio que no cae en punto o y media, cuando se reserva, entonces se rechaza (RN-01)")
-        void bloquesDeTreintaMinutos() {
+        @DisplayName("dado un inicio que no cae en punto, como 18:30, cuando se reserva, entonces se rechaza: los bloques son de 1 hora (RN-01)")
+        void bloquesDeUnaHora() {
+            assertThatThrownBy(() -> Reserva.nueva(7L, 1L, MANANA, 18 * 60 + 30, 19 * 60 + 30, MetodoPago.EFECTIVO,
+                    new BigDecimal("25"), AHORA, MINUTOS_EXPIRACION))
+                    .isInstanceOf(ReservaInvalidaException.class)
+                    .hasMessage("La reserva debe empezar y terminar en punto.");
             assertThatThrownBy(() -> Reserva.nueva(7L, 1L, MANANA, 18 * 60 + 15, 19 * 60 + 15, MetodoPago.EFECTIVO,
                     new BigDecimal("25"), AHORA, MINUTOS_EXPIRACION))
                     .isInstanceOf(ReservaInvalidaException.class);
@@ -294,7 +298,7 @@ class ReservaTest {
         assertThat(pendiente.sePuedeCancelar(limite.plusSeconds(1), HORAS_CANCELACION)).isFalse();
         assertThat(pendiente.montoQueVuelveAlCancelar()).isZero();
         assertThat(pendiente.subirComprobante(AHORA).aprobarComprobante().montoQueVuelveAlCancelar())
-                .isEqualByComparingTo("37.50");
+                .isEqualByComparingTo("50.00");
     }
 
     @Test
@@ -313,22 +317,22 @@ class ReservaTest {
     }
 
     @Test
-    @DisplayName("dado un saldo de $10 en una reserva de $37.50, cuando se reserva por transferencia, entonces quedan $27.50 por pagar y el saldo vuelve si se cancela (RF-11)")
+    @DisplayName("dado un saldo de $10 en una reserva de $50, cuando se reserva por transferencia, entonces quedan $40 por pagar y el saldo vuelve si se cancela (RF-11)")
     void saldoParcial() {
-        Reserva r = Reserva.nueva(7L, 1L, MANANA, 18 * 60, 19 * 60 + 30, MetodoPago.TRANSFERENCIA, new BigDecimal("37.50"),
+        Reserva r = Reserva.nueva(7L, 1L, MANANA, 18 * 60, 20 * 60, MetodoPago.TRANSFERENCIA, new BigDecimal("50.00"),
                 AHORA, MINUTOS_EXPIRACION, new BigDecimal("10"));
 
         assertThat(r.getEstado()).isEqualTo(EstadoReserva.PENDIENTE_COMPROBANTE);
         assertThat(r.getSaldoAplicado()).isEqualByComparingTo("10.00");
-        assertThat(r.montoAPagar()).isEqualByComparingTo("27.50");
+        assertThat(r.montoAPagar()).isEqualByComparingTo("40.00");
         assertThat(r.montoQueVuelveAlCancelar()).isEqualByComparingTo("10.00");
     }
 
     @Test
     @DisplayName("dado un saldo que cubre el total, cuando se reserva, entonces se paga con saldo y queda PAGADA sin nada por pagar (RF-11)")
     void saldoTotal() {
-        Reserva r = Reserva.nueva(7L, 1L, MANANA, 18 * 60, 19 * 60 + 30, MetodoPago.EFECTIVO, new BigDecimal("37.50"),
-                AHORA, MINUTOS_EXPIRACION, new BigDecimal("37.50"));
+        Reserva r = Reserva.nueva(7L, 1L, MANANA, 18 * 60, 20 * 60, MetodoPago.EFECTIVO, new BigDecimal("50.00"),
+                AHORA, MINUTOS_EXPIRACION, new BigDecimal("50.00"));
 
         assertThat(r.getEstado()).isEqualTo(EstadoReserva.PAGADA);
         assertThat(r.getMetodoPago()).isEqualTo(MetodoPago.SALDO_FAVOR);

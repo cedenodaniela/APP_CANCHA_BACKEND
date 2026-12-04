@@ -133,22 +133,22 @@ class GenerarReporteUseCaseTest {
     }
 
     @Test
-    @DisplayName("dada una reserva de 17:30 a 18:30, cuando se pide el reporte, entonces media hora cuenta en cada franja")
+    @DisplayName("dada una reserva de 17:00 a 19:00, cuando se pide el reporte, entonces una hora cuenta en cada franja")
     void ocupacionPorFranja() {
         when(reservas.buscarPorEstadosEntre(any(), any(), any())).thenReturn(List.of(
-                reserva(1, 1, 1050, 1110, EstadoReserva.CONFIRMADA, MetodoPago.EFECTIVO, "22.50", "0")));
+                reserva(1, 1, 1020, 1140, EstadoReserva.CONFIRMADA, MetodoPago.EFECTIVO, "45.00", "0")));
 
         Reporte r = generar.ejecutar(HOY, HOY);
 
-        // De día: 2 canchas × 8 h = 16 h, reservada 0,5 h. De noche: 2 × 6 h = 12 h, reservada 0,5 h.
+        // De día: 2 canchas × 8 h = 16 h, reservada 1 h. De noche: 2 × 6 h = 12 h, reservada 1 h.
         assertThat(r.porFranja()).hasSize(2);
         assertThat(r.porFranja().get(0).inicio()).isEqualTo("10:00");
         assertThat(r.porFranja().get(0).ocupacion().horasDisponibles()).isEqualByComparingTo("16.0");
-        assertThat(r.porFranja().get(0).ocupacion().porcentaje()).isEqualByComparingTo("3.1");
+        assertThat(r.porFranja().get(0).ocupacion().porcentaje()).isEqualByComparingTo("6.3");
         assertThat(r.porFranja().get(1).fin()).isEqualTo("24:00");
         assertThat(r.porFranja().get(1).ocupacion().horasDisponibles()).isEqualByComparingTo("12.0");
-        assertThat(r.porFranja().get(1).ocupacion().porcentaje()).isEqualByComparingTo("4.2");
-        assertThat(r.porCancha().get(0).porFranja().get(0).ocupacion().porcentaje()).isEqualByComparingTo("6.3");
+        assertThat(r.porFranja().get(1).ocupacion().porcentaje()).isEqualByComparingTo("8.3");
+        assertThat(r.porCancha().get(0).porFranja().get(0).ocupacion().porcentaje()).isEqualByComparingTo("12.5");
         assertThat(r.porCancha().get(1).porFranja().get(1).ocupacion().horasReservadas()).isEqualByComparingTo("0.0");
     }
 

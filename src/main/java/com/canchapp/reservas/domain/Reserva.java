@@ -13,7 +13,7 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * Reserva de una cancha en bloques consecutivos de 30 minutos (RF-07).
+ * Reserva de una cancha en bloques consecutivos de 1 hora (RF-07).
  * <p>
  * Java puro y sin setters: el estado cambia solo con los métodos de transición, que validan que
  * el cambio exista en el diagrama de estados (AGENTS.md §5) y devuelven una reserva nueva. Una
@@ -22,15 +22,15 @@ import java.util.Set;
  * Los plazos (minutos para el comprobante, horas para cancelar) llegan como parámetros de
  * {@code PoliticaReserva}; nunca se escriben aquí (AGENTS.md §5).
  *
- * @see "RN-01 · bloques de 30 min, mínimo 1 h, consecutivos"
+ * @see "RN-01 · bloques de 1 hora en punto, mínimo 1 bloque, consecutivos"
  * @see "RN-04 · nunca doble reserva"
  */
 public final class Reserva {
 
-    /** RN-01: un bloque dura 30 minutos. */
-    public static final int MINUTOS_BLOQUE = 30;
-    /** RN-01: la reserva mínima es de 1 hora (2 bloques). */
-    public static final int BLOQUES_MINIMOS = 2;
+    /** RN-01: un bloque dura 1 hora y empieza en punto. */
+    public static final int MINUTOS_BLOQUE = 60;
+    /** RN-01: la reserva mínima es de 1 hora (1 bloque). */
+    public static final int BLOQUES_MINIMOS = 1;
     /** Largo máximo del motivo de rechazo (columna {@code motivo_rechazo}). */
     public static final int MOTIVO_MAXIMO = 300;
 
@@ -184,10 +184,10 @@ public final class Reserva {
                 creadaEn, venceComprobanteEn, motivoRechazo, version, cancelacionSolicitada, saldoAplicado);
     }
 
-    /** RN-01: bloques de 30 minutos, al menos 2, consecutivos dentro del mismo día. */
+    /** RN-01: bloques de 1 hora en punto, al menos 1, consecutivos dentro del mismo día. */
     static void validarBloques(int minutoInicio, int minutoFin) {
         if (minutoInicio < 0 || minutoFin > 24 * 60 || minutoInicio % MINUTOS_BLOQUE != 0 || minutoFin % MINUTOS_BLOQUE != 0) {
-            throw ReservaInvalidaException.datos("La reserva debe empezar y terminar en punto o y media.");
+            throw ReservaInvalidaException.datos("La reserva debe empezar y terminar en punto.");
         }
         if ((minutoFin - minutoInicio) < BLOQUES_MINIMOS * MINUTOS_BLOQUE) {
             throw ReservaInvalidaException.datos("La reserva mínima es de 1 hora.");

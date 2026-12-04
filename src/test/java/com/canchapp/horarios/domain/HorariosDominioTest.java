@@ -34,12 +34,12 @@ class HorariosDominioTest {
     @DisplayName("dado «24:00», cuando se lee la hora, entonces es el final del día (RN-02b)")
     void veinticuatroHoras() {
         assertThat(h("24:00").minutos()).isEqualTo(1440);
-        assertThat(h("17:30").texto()).isEqualTo("17:30");
+        assertThat(h("17:00").texto()).isEqualTo("17:00");
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"10:15", "24:30", "25:00", "10", "diez"})
-    @DisplayName("dada una hora que no cae en un bloque de 30 minutos o no es válida, cuando se lee, entonces se rechaza (RN-01)")
+    @ValueSource(strings = {"17:30", "10:15", "24:30", "25:00", "10", "diez"})
+    @DisplayName("dada una hora que no es en punto o no es válida, cuando se lee, entonces se rechaza: los bloques son de 1 hora (RN-01)")
     void horaInvalida(String texto) {
         assertThatThrownBy(() -> h(texto)).isInstanceOf(HorarioInvalidoException.class);
     }

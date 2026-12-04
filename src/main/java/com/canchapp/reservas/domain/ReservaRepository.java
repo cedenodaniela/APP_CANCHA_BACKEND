@@ -9,7 +9,7 @@ import java.util.Set;
 /**
  * Puerto de persistencia de las reservas (RF-07).
  * <p>
- * Guardar una reserva también guarda sus bloques de 30 minutos. Mientras la reserva ocupa el
+ * Guardar una reserva también guarda sus bloques de 1 hora. Mientras la reserva ocupa el
  * horario, la base de datos impide que otra reserva activa tome los mismos bloques (RN-04).
  */
 public interface ReservaRepository {

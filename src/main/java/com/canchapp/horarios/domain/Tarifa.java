@@ -9,8 +9,8 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * Precio por hora en una franja de ciertos días (RF-05). Cada bloque de 30 minutos cuesta la mitad
- * de la tarifa de su franja (RN-03).
+ * Precio por hora en una franja de ciertos días (RF-05). Cada bloque de 1 hora cuesta la tarifa
+ * completa de su franja; una reserva que cruza dos franjas suma cada hora con su precio (RN-03).
  * <p>
  * Dinero siempre con {@link BigDecimal} y escala 2 (AGENTS.md §6).
  *

@@ -10,7 +10,7 @@ import jakarta.persistence.Table;
 import java.time.LocalDate;
 
 /**
- * Entidad JPA de la tabla {@code bloque_reservado} (migración V6, RF-07): un bloque de 30 minutos
+ * Entidad JPA de la tabla {@code bloque_reservado} (migración V6, RF-07): un bloque de 1 hora
  * de una reserva. El índice único parcial {@code ux_bloque_reservado_activo} impide que dos
  * bloques activos compartan cancha, fecha y minuto (RN-04).
  */
