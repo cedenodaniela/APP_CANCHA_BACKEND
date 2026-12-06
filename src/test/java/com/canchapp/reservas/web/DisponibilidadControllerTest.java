@@ -53,7 +53,8 @@ class DisponibilidadControllerTest {
         when(consultarDisponibilidad.ejecutar(eq(1L), eq(HOY))).thenReturn(new Disponibilidad(HOY,
                 List.of(HOY, HOY.plusDays(1)),
                 List.of(new CanchaDisponible(1L, "Cancha 1",
-                        List.of(new BloqueDisponible("10:00", "11:00", false, new BigDecimal("20.00")))))));
+                        List.of(new BloqueDisponible("10:00", "11:00", false, new BigDecimal("20.00"),
+                                ConsultarDisponibilidadUseCase.EstadoBloque.LIBRE))))));
 
         mvc.perform(get("/api/v1/disponibilidad").param("canchaId", "1").param("fecha", "2026-11-28").with(con("CLIENTE")))
                 .andExpect(status().isOk())
@@ -64,7 +65,8 @@ class DisponibilidadControllerTest {
                 .andExpect(jsonPath("$.canchas[0].bloques[0].inicio").value("10:00"))
                 .andExpect(jsonPath("$.canchas[0].bloques[0].fin").value("11:00"))
                 .andExpect(jsonPath("$.canchas[0].bloques[0].ocupado").value(false))
-                .andExpect(jsonPath("$.canchas[0].bloques[0].precio").value("20.00"));
+                .andExpect(jsonPath("$.canchas[0].bloques[0].precio").value("20.00"))
+                .andExpect(jsonPath("$.canchas[0].bloques[0].estado").value("LIBRE"));
     }
 
     @Test

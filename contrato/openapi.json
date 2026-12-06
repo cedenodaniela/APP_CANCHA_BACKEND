@@ -48,6 +48,10 @@
       },
       "BloqueRespuesta" : {
         "properties" : {
+          "estado" : {
+            "enum" : [ "LIBRE", "RESERVADO", "BLOQUEADO" ],
+            "type" : "string"
+          },
           "fin" : {
             "type" : "string"
           },

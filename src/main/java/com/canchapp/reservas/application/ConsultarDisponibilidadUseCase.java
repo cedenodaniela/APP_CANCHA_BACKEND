@@ -59,8 +59,24 @@ public class ConsultarDisponibilidadUseCase {
     public record CanchaDisponible(Long canchaId, String nombre, List<BloqueDisponible> bloques) {
     }
 
-    /** Un bloque de 1 hora con su estado y su precio (RN-01, RN-03). */
-    public record BloqueDisponible(String inicio, String fin, boolean ocupado, BigDecimal precio) {
+    /**
+     * Por qué un bloque se puede o no reservar. Un bloqueo del administrador (RF-05) no es una reserva:
+     * se muestra distinto para no confundir al cliente.
+     */
+    public enum EstadoBloque {
+        LIBRE,
+        /** Lo tiene una reserva activa (RN-04). */
+        RESERVADO,
+        /** Lo cerró el administrador (mantenimiento, evento). El motivo no se le muestra al cliente. */
+        BLOQUEADO
+    }
+
+    /**
+     * Un bloque de 1 hora con su estado y su precio (RN-01, RN-03).
+     *
+     * @param ocupado {@code true} si está reservado o bloqueado: no se puede elegir
+     */
+    public record BloqueDisponible(String inicio, String fin, boolean ocupado, BigDecimal precio, EstadoBloque estado) {
     }
 
     private final HorarioRepository horarios;
@@ -154,8 +170,12 @@ public class ConsultarDisponibilidadUseCase {
             }
             HoraDelDia desde = new HoraDelDia(inicio);
             HoraDelDia hasta = new HoraDelDia(fin);
-            boolean ocupado = reservados.contains(inicio) || bloqueado(deLaCancha, inicio, fin);
-            bloques.add(new BloqueDisponible(desde.texto(), hasta.texto(), ocupado, precio.get()));
+            // Un bloqueo manda sobre una reserva: no deberían coincidir (RF-05 no deja bloquear un
+            // horario reservado), pero si coinciden, el bloque se muestra bloqueado.
+            EstadoBloque estado = bloqueado(deLaCancha, inicio, fin) ? EstadoBloque.BLOQUEADO
+                    : reservados.contains(inicio) ? EstadoBloque.RESERVADO : EstadoBloque.LIBRE;
+            bloques.add(new BloqueDisponible(desde.texto(), hasta.texto(), estado != EstadoBloque.LIBRE, precio.get(),
+                    estado));
         }
         return bloques;
     }

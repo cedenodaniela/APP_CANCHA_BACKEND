@@ -17,6 +17,7 @@ import com.canchapp.horarios.domain.HorarioSemanal;
 import com.canchapp.horarios.domain.Tarifa;
 import com.canchapp.horarios.domain.TarifaRepository;
 import com.canchapp.reservas.application.ConsultarDisponibilidadUseCase.BloqueDisponible;
+import com.canchapp.reservas.application.ConsultarDisponibilidadUseCase.EstadoBloque;
 import com.canchapp.reservas.application.ConsultarDisponibilidadUseCase.Disponibilidad;
 import com.canchapp.reservas.domain.ReservaInvalidaException;
 import com.canchapp.reservas.domain.ReservaRepository;
@@ -102,7 +103,7 @@ class ConsultarDisponibilidadUseCaseTest {
         List<BloqueDisponible> bloques = bloquesDeLaPrimera(d);
         // De 10:00 a 24:00 en bloques de 1 hora (RN-01, RN-02b).
         assertThat(bloques).hasSize(14);
-        assertThat(bloques.get(0)).isEqualTo(new BloqueDisponible("10:00", "11:00", false, new BigDecimal("20.00")));
+        assertThat(bloques.get(0)).isEqualTo(new BloqueDisponible("10:00", "11:00", false, new BigDecimal("20.00"), EstadoBloque.LIBRE));
         assertThat(bloques.get(13).fin()).isEqualTo("24:00");
     }
 
@@ -151,7 +152,10 @@ class ConsultarDisponibilidadUseCaseTest {
 
         List<BloqueDisponible> bloques = bloquesDeLaPrimera(consultar(1L, HOY));
 
-        assertThat(bloques.subList(0, 2)).allSatisfy(b -> assertThat(b.ocupado()).isTrue());
+        assertThat(bloques.subList(0, 2)).allSatisfy(b -> {
+            assertThat(b.ocupado()).isTrue();
+            assertThat(b.estado()).isEqualTo(EstadoBloque.BLOQUEADO);
+        });
         assertThat(bloques.get(2).inicio()).isEqualTo("12:00");
         assertThat(bloques.get(2).ocupado()).isFalse();
     }
@@ -175,6 +179,8 @@ class ConsultarDisponibilidadUseCaseTest {
 
         assertThat(bloques).filteredOn(BloqueDisponible::ocupado).extracting(BloqueDisponible::inicio)
                 .containsExactly("18:00", "19:00");
+        assertThat(bloques).filteredOn(BloqueDisponible::ocupado).extracting(BloqueDisponible::estado)
+                .containsOnly(EstadoBloque.RESERVADO);
     }
 
     @Test
