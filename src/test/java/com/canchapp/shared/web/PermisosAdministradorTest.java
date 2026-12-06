@@ -73,6 +73,7 @@ class PermisosAdministradorTest {
     @Autowired
     private MockMvc mvc;
 
+    @MockBean private com.canchapp.pagos.application.ConsultarHistorialComprobantesUseCase historialComprobantes;
     @MockBean private ConsultarConfiguracionUseCase consultarConfiguracion;
     @MockBean private ActualizarConfiguracionUseCase actualizarConfiguracion;
     @MockBean private ListarCanchasUseCase listarCanchas;
@@ -112,6 +113,7 @@ class PermisosAdministradorTest {
                 "POST /api/v1/bloqueos",
                 "DELETE /api/v1/bloqueos/1",
                 "GET /api/v1/comprobantes/pendientes",
+                "GET /api/v1/comprobantes",
                 "POST /api/v1/reservas/1/aprobar",
                 "POST /api/v1/reservas/1/rechazar",
                 "GET /api/v1/agenda",

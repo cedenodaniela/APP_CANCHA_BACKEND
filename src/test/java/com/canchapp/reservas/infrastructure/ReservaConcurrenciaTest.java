@@ -111,6 +111,8 @@ class ReservaConcurrenciaTest {
     @Autowired
     private DispositivoRepository dispositivos;
     @Autowired
+    private com.canchapp.pagos.application.ConsultarHistorialComprobantesUseCase historialComprobantes;
+    @Autowired
     private JdbcTemplate jdbc;
 
     private final List<Long> clientes = new ArrayList<>();
@@ -450,5 +452,42 @@ class ReservaConcurrenciaTest {
         assertThatThrownBy(() -> jdbc.update("INSERT INTO reserva (cliente_id, cancha_id, fecha, inicio_minutos, fin_minutos, "
                 + "metodo_pago, total, estado, fecha_creacion) VALUES (?, 1, ?, 630, 750, 'EFECTIVO', 20.00, 'CONFIRMADA', NOW())",
                 clientes.get(0), manana)).isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    @DisplayName("dados un comprobante aprobado, uno rechazado y uno por revisar, cuando se pide el historial, entonces cada filtro trae los suyos con quién los revisó (RF-09, V14)")
+    void historialDeComprobantes() {
+        Long admin = jdbc.queryForObject("INSERT INTO usuario (nombre, apellido, email, password, rol)"
+                + " VALUES ('Daniela', 'Admin', 'concurrencia-admin@canchapp.test', 'x', 'ADMINISTRADOR') RETURNING id", Long.class);
+        Long[] ids = new Long[3];
+        String[] horas = {"10:00", "12:00", "14:00"};
+        for (int i = 0; i < 3; i++) {
+            Reserva r = reservar.reservar(clientes.get(i), CANCHA, manana, List.of(horas[i])).reserva();
+            jdbc.update("INSERT INTO comprobante (reserva_id, clave_imagen, fecha_subida) VALUES (?, ?, NOW() + ? * INTERVAL '1 minute')",
+                    r.getId(), "c" + i + ".webp", i);
+            reservas.guardar(reservas.buscar(r.getId()).orElseThrow().subirComprobante(Instant.now()));
+            ids[i] = r.getId();
+        }
+
+        verificar.aprobar(ids[0], admin);
+        verificar.rechazar(ids[1], "El monto no coincide", admin);
+
+        var todos = historialComprobantes.ejecutar(null, 0, 20);
+        assertThat(todos.total()).isEqualTo(3);
+        assertThat(todos.comprobantes()).extracting(c -> c.reservaId()).containsExactly(ids[2], ids[1], ids[0]);
+        var aprobados = historialComprobantes.ejecutar(com.canchapp.pagos.domain.RevisionesComprobante.Filtro.APROBADOS, 0, 20);
+        assertThat(aprobados.comprobantes()).singleElement().satisfies(c -> {
+            assertThat(c.reservaId()).isEqualTo(ids[0]);
+            assertThat(c.revisadoPor()).isEqualTo("Daniela Admin");
+            assertThat(c.revisadoEn()).isNotNull();
+        });
+        var rechazados = historialComprobantes.ejecutar(com.canchapp.pagos.domain.RevisionesComprobante.Filtro.RECHAZADOS, 0, 20);
+        assertThat(rechazados.comprobantes()).singleElement()
+                .satisfies(c -> assertThat(c.motivoRechazo()).isEqualTo("El monto no coincide"));
+        var porRevisar = historialComprobantes.ejecutar(com.canchapp.pagos.domain.RevisionesComprobante.Filtro.POR_REVISAR, 0, 20);
+        assertThat(porRevisar.comprobantes()).singleElement().satisfies(c -> {
+            assertThat(c.reservaId()).isEqualTo(ids[2]);
+            assertThat(c.resultado()).isNull();
+        });
     }
 }
