@@ -1,5 +1,7 @@
 package com.canchapp.pagos.web;
 
+import com.canchapp.pagos.domain.RevisionesComprobante;
+import com.canchapp.pagos.application.ConsultarHistorialComprobantesUseCase;
 import com.canchapp.pagos.application.ListarComprobantesPendientesUseCase;
 import com.canchapp.pagos.application.ListarComprobantesPendientesUseCase.ComprobantePendiente;
 import com.canchapp.pagos.application.VerificarComprobanteUseCase;
@@ -46,6 +48,7 @@ class VerificacionControllerTest {
 
     @MockBean private ListarComprobantesPendientesUseCase listar;
     @MockBean private VerificarComprobanteUseCase verificar;
+    @MockBean private ConsultarHistorialComprobantesUseCase historial;
 
     private static RequestPostProcessor administrador() {
         return jwt().jwt(j -> j.subject("1")).authorities(new SimpleGrantedAuthority("ROLE_ADMINISTRADOR"));
@@ -76,7 +79,7 @@ class VerificacionControllerTest {
     @Test
     @DisplayName("dado un administrador, cuando aprueba, entonces la reserva queda PAGADA")
     void aprueba() throws Exception {
-        when(verificar.aprobar(9L)).thenReturn(con(EstadoReserva.PAGADA));
+        when(verificar.aprobar(9L, 1L)).thenReturn(con(EstadoReserva.PAGADA));
 
         mvc.perform(post("/api/v1/reservas/9/aprobar").with(administrador()))
                 .andExpect(status().isOk())
@@ -86,7 +89,7 @@ class VerificacionControllerTest {
     @Test
     @DisplayName("dado un administrador, cuando rechaza con motivo, entonces la reserva queda RECHAZADA")
     void rechaza() throws Exception {
-        when(verificar.rechazar(9L, "El monto no coincide")).thenReturn(con(EstadoReserva.RECHAZADA));
+        when(verificar.rechazar(9L, "El monto no coincide", 1L)).thenReturn(con(EstadoReserva.RECHAZADA));
 
         mvc.perform(post("/api/v1/reservas/9/rechazar").with(administrador())
                         .contentType(MediaType.APPLICATION_JSON).content("{\"motivo\": \"El monto no coincide\"}"))
@@ -97,7 +100,7 @@ class VerificacionControllerTest {
     @Test
     @DisplayName("dado un rechazo sin motivo, cuando se envía, entonces recibe 400 (RN-06)")
     void rechazoSinMotivo() throws Exception {
-        when(verificar.rechazar(9L, null)).thenThrow(ReservaInvalidaException.datos("Escribe el motivo del rechazo."));
+        when(verificar.rechazar(9L, null, 1L)).thenThrow(ReservaInvalidaException.datos("Escribe el motivo del rechazo."));
 
         mvc.perform(post("/api/v1/reservas/9/rechazar").with(administrador())
                         .contentType(MediaType.APPLICATION_JSON).content("{}"))
@@ -108,10 +111,29 @@ class VerificacionControllerTest {
     @Test
     @DisplayName("dado que otro administrador ya la revisó, cuando aprueba, entonces recibe 409 RESERVA_MODIFICADA")
     void otroAdministrador() throws Exception {
-        when(verificar.aprobar(9L)).thenThrow(new ReservaModificadaException());
+        when(verificar.aprobar(9L, 1L)).thenThrow(new ReservaModificadaException());
 
         mvc.perform(post("/api/v1/reservas/9/aprobar").with(administrador()))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.codigo").value("RESERVA_MODIFICADA"));
+    }
+
+    @Test
+    @DisplayName("dado un administrador, cuando pide el historial de rechazados, entonces recibe el resultado, quién lo revisó y el motivo (RF-09)")
+    void historial() throws Exception {
+        when(historial.ejecutar(RevisionesComprobante.Filtro.RECHAZADOS, 0, 20)).thenReturn(new RevisionesComprobante.Pagina(
+                List.of(new RevisionesComprobante.ComprobanteRevisado(9L, "Ana Mera", "0991234567", "Cancha 1", DOMINGO,
+                        1080, 1140, new BigDecimal("25.00"), new BigDecimal("25.00"), EstadoReserva.RECHAZADA,
+                        Instant.parse("2026-11-28T15:10:00Z"), RevisionesComprobante.Resultado.RECHAZADO,
+                        Instant.parse("2026-11-28T15:20:00Z"), "Daniela Cedeño", "El monto no coincide")),
+                0, 20, 1));
+
+        mvc.perform(get("/api/v1/comprobantes").param("estado", "RECHAZADOS").with(administrador()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.comprobantes[0].resultado").value("RECHAZADO"))
+                .andExpect(jsonPath("$.comprobantes[0].revisadoPor").value("Daniela Cedeño"))
+                .andExpect(jsonPath("$.comprobantes[0].inicio").value("18:00"))
+                .andExpect(jsonPath("$.comprobantes[0].motivoRechazo").value("El monto no coincide"));
     }
 }

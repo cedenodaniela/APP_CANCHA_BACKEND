@@ -1,5 +1,7 @@
 package com.canchapp.pagos.application;
 
+import com.canchapp.pagos.domain.RevisionesComprobante.Resultado;
+import com.canchapp.pagos.domain.RevisionesComprobante;
 import com.canchapp.canchas.domain.Cancha;
 import com.canchapp.canchas.domain.CanchaRepository;
 import com.canchapp.horarios.domain.HoraDelDia;
@@ -23,7 +25,8 @@ import java.util.Locale;
  * Verificación de comprobantes por el administrador (RF-09).
  * <p>
  * Aprobar deja la reserva {@code PAGADA}. Rechazar exige un motivo, la deja {@code RECHAZADA} y libera
- * el horario (RN-06). En los dos casos se avisa al cliente por el {@link Notificador}.
+ * el horario (RN-06). En los dos casos se avisa al cliente por el {@link Notificador} y se guarda en el
+ * comprobante cómo terminó la revisión, cuándo y quién la hizo, para el historial.
  * <p>
  * Si otro administrador revisó la misma reserva un instante antes, el cambio no se aplica: la
  * transición ya no es válida o la versión guardada cambió ({@link ReservaModificadaException}).
@@ -39,15 +42,18 @@ public class VerificarComprobanteUseCase {
     private final CanchaRepository canchas;
     private final Notificador notificador;
     private final SaldoDeReservas saldo;
+    private final RevisionesComprobante revisiones;
     private final Transacciones transacciones;
     private final Clock reloj;
 
     public VerificarComprobanteUseCase(ReservaRepository reservas, CanchaRepository canchas, Notificador notificador,
-                                       SaldoDeReservas saldo, Transacciones transacciones, Clock reloj) {
+                                       SaldoDeReservas saldo, RevisionesComprobante revisiones,
+                                       Transacciones transacciones, Clock reloj) {
         this.reservas = reservas;
         this.canchas = canchas;
         this.notificador = notificador;
         this.saldo = saldo;
+        this.revisiones = revisiones;
         this.transacciones = transacciones;
         this.reloj = reloj;
     }
@@ -60,7 +66,21 @@ public class VerificarComprobanteUseCase {
      * @throws ReservaModificadaException   si otra persona la cambió mientras tanto
      */
     public Reserva aprobar(Long reservaId) {
-        Reserva pagada = reservas.guardar(buscar(reservaId).aprobarComprobante());
+        return aprobar(reservaId, null);
+    }
+
+    /**
+     * @param administradorId quién aprueba, para el historial; {@code null} si no se sabe
+     * @see #aprobar(Long)
+     */
+    public Reserva aprobar(Long reservaId, Long administradorId) {
+        Reserva aprobada = buscar(reservaId).aprobarComprobante();
+        Instant ahora = reloj.instant();
+        Reserva pagada = transacciones.enTransaccion(() -> {
+            Reserva guardada = reservas.guardar(aprobada);
+            revisiones.registrar(guardada.getId(), Resultado.APROBADO, administradorId, ahora);
+            return guardada;
+        });
         notificador.notificar(new Aviso(pagada.getClienteId(), pagada.getId(), TipoAviso.PAGO_APROBADO,
                 "Pago aprobado",
                 "Tu pago de $" + pagada.getTotal() + " para " + descripcion(pagada) + " fue aprobado. ¡Te esperamos!",
@@ -76,12 +96,21 @@ public class VerificarComprobanteUseCase {
      * @see #aprobar
      */
     public Reserva rechazar(Long reservaId, String motivo) {
+        return rechazar(reservaId, motivo, null);
+    }
+
+    /**
+     * @param administradorId quién rechaza, para el historial; {@code null} si no se sabe
+     * @see #rechazar(Long, String)
+     */
+    public Reserva rechazar(Long reservaId, String motivo, Long administradorId) {
         Reserva cambiada = buscar(reservaId).rechazarComprobante(motivo);
         Instant ahora = reloj.instant();
         // El saldo usado vuelve al cliente: la reserva no se concretó (RF-11). Va junto con el rechazo.
         Reserva rechazada = transacciones.enTransaccion(() -> {
             Reserva guardada = reservas.guardar(cambiada);
             saldo.devolverUsado(guardada, ahora);
+            revisiones.registrar(guardada.getId(), Resultado.RECHAZADO, administradorId, ahora);
             return guardada;
         });
         notificador.notificar(new Aviso(rechazada.getClienteId(), rechazada.getId(), TipoAviso.COMPROBANTE_RECHAZADO,

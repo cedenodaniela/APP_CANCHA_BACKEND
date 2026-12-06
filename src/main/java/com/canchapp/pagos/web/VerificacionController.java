@@ -1,5 +1,9 @@
 package com.canchapp.pagos.web;
 
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.security.core.Authentication;
+import com.canchapp.pagos.domain.RevisionesComprobante;
+import com.canchapp.pagos.application.ConsultarHistorialComprobantesUseCase;
 import com.canchapp.horarios.domain.HoraDelDia;
 import com.canchapp.pagos.application.ListarComprobantesPendientesUseCase;
 import com.canchapp.pagos.application.ListarComprobantesPendientesUseCase.ComprobantePendiente;
@@ -46,12 +50,52 @@ public class VerificacionController {
     public record VerificacionRespuesta(Long reservaId, EstadoReserva estado) {
     }
 
+    /**
+     * Un comprobante del historial. {@code resultado}, {@code revisadoEn} y {@code revisadoPor} faltan si
+     * está por revisar; los dos últimos también si se revisó antes de que se guardaran (V14).
+     */
+    public record ComprobanteHistorialRespuesta(Long reservaId, String cliente, String telefono, String cancha,
+                                                LocalDate fecha, String inicio, String fin,
+                                                @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal total,
+                                                @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal montoEsperado,
+                                                EstadoReserva estadoReserva, Instant subidoEn,
+                                                RevisionesComprobante.Resultado resultado, Instant revisadoEn,
+                                                String revisadoPor, String motivoRechazo) {
+    }
+
+    public record PaginaComprobantesRespuesta(List<ComprobanteHistorialRespuesta> comprobantes, int pagina, int tamano,
+                                              long total) {
+    }
+
     private final ListarComprobantesPendientesUseCase listar;
     private final VerificarComprobanteUseCase verificar;
+    private final ConsultarHistorialComprobantesUseCase historial;
 
-    public VerificacionController(ListarComprobantesPendientesUseCase listar, VerificarComprobanteUseCase verificar) {
+    public VerificacionController(ListarComprobantesPendientesUseCase listar, VerificarComprobanteUseCase verificar,
+                                  ConsultarHistorialComprobantesUseCase historial) {
         this.listar = listar;
         this.verificar = verificar;
+        this.historial = historial;
+    }
+
+    /**
+     * Historial de comprobantes, del más reciente al más antiguo (RF-09).
+     *
+     * @param estado {@code POR_REVISAR}, {@code APROBADOS}, {@code RECHAZADOS} o {@code TODOS} (por defecto)
+     * @param pagina desde 0
+     * @param tamano de 1 a 50
+     * @return 200 con la página; 400 si la página o el tamaño no sirven; 403 si no es administrador
+     */
+    @GetMapping("/comprobantes")
+    public PaginaComprobantesRespuesta historial(@RequestParam(defaultValue = "TODOS") RevisionesComprobante.Filtro estado,
+                                                 @RequestParam(defaultValue = "0") int pagina,
+                                                 @RequestParam(defaultValue = "20") int tamano) {
+        RevisionesComprobante.Pagina p = historial.ejecutar(estado, pagina, tamano);
+        return new PaginaComprobantesRespuesta(p.comprobantes().stream().map(c -> new ComprobanteHistorialRespuesta(
+                c.reservaId(), c.cliente(), c.telefono(), c.cancha(), c.fecha(), new HoraDelDia(c.minutoInicio()).texto(),
+                new HoraDelDia(c.minutoFin()).texto(), c.total(), c.montoEsperado(), c.estadoReserva(), c.subidoEn(),
+                c.resultado(), c.revisadoEn(), c.revisadoPor(), c.motivoRechazo())).toList(),
+                p.pagina(), p.tamano(), p.total());
     }
 
     /** @return 200 con los comprobantes en verificación, del más antiguo al más reciente; 403 si no es administrador */
@@ -65,8 +109,8 @@ public class VerificacionController {
      *         no está en verificación o {@code RESERVA_MODIFICADA} si otro administrador la cambió
      */
     @PostMapping("/reservas/{id}/aprobar")
-    public VerificacionRespuesta aprobar(@PathVariable Long id) {
-        Reserva r = verificar.aprobar(id);
+    public VerificacionRespuesta aprobar(@PathVariable Long id, Authentication sesion) {
+        Reserva r = verificar.aprobar(id, Long.valueOf(sesion.getName()));
         return new VerificacionRespuesta(r.getId(), r.getEstado());
     }
 
@@ -75,8 +119,9 @@ public class VerificacionController {
      *         mismos 404 y 409 que aprobar
      */
     @PostMapping("/reservas/{id}/rechazar")
-    public VerificacionRespuesta rechazar(@PathVariable Long id, @RequestBody SolicitudRechazo solicitud) {
-        Reserva r = verificar.rechazar(id, solicitud == null ? null : solicitud.motivo());
+    public VerificacionRespuesta rechazar(@PathVariable Long id, @RequestBody SolicitudRechazo solicitud,
+                                          Authentication sesion) {
+        Reserva r = verificar.rechazar(id, solicitud == null ? null : solicitud.motivo(), Long.valueOf(sesion.getName()));
         return new VerificacionRespuesta(r.getId(), r.getEstado());
     }
 

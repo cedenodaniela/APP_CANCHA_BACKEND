@@ -1,5 +1,6 @@
 package com.canchapp.pagos.application;
 
+import com.canchapp.pagos.domain.RevisionesComprobante;
 import com.canchapp.canchas.domain.Cancha;
 import com.canchapp.canchas.domain.CanchaRepository;
 import com.canchapp.notificaciones.domain.Aviso;
@@ -53,6 +54,7 @@ class VerificacionUseCasesTest {
     private CanchaRepository canchas;
     private Notificador notificador;
     private SaldoDeReservas saldo;
+    private RevisionesComprobante revisiones;
     private VerificarComprobanteUseCase verificar;
 
     @BeforeEach
@@ -67,7 +69,8 @@ class VerificacionUseCasesTest {
         when(canchas.findById(1L)).thenReturn(Optional.of(cancha));
         when(canchas.findAll()).thenReturn(List.of(cancha));
         saldo = mock(SaldoDeReservas.class);
-        verificar = new VerificarComprobanteUseCase(reservas, canchas, notificador, saldo, new TransaccionesDirectas(),
+        revisiones = mock(RevisionesComprobante.class);
+        verificar = new VerificarComprobanteUseCase(reservas, canchas, notificador, saldo, revisiones, new TransaccionesDirectas(),
                 Clock.fixed(AHORA, ZoneId.of("America/Guayaquil")));
     }
 
@@ -167,5 +170,29 @@ class VerificacionUseCasesTest {
         assertThat(lista).extracting(ComprobantePendiente::reservaId).containsExactly(10L, 9L);
         assertThat(lista.get(0).cancha()).isEqualTo("Cancha 1");
         assertThat(lista.get(0).total()).isEqualTo(new BigDecimal("25.00"));
+    }
+
+    @Test
+    @DisplayName("dado un administrador, cuando aprueba o rechaza, entonces el comprobante guarda el resultado, cuándo y quién lo revisó (RF-09)")
+    void guardaLaRevision() {
+        when(reservas.buscar(9L)).thenReturn(Optional.of(enVerificacion(9L)));
+        when(reservas.buscar(10L)).thenReturn(Optional.of(enVerificacion(10L)));
+
+        verificar.aprobar(9L, 1L);
+        verificar.rechazar(10L, "El monto no coincide", 2L);
+
+        verify(revisiones).registrar(9L, RevisionesComprobante.Resultado.APROBADO, 1L, AHORA);
+        verify(revisiones).registrar(10L, RevisionesComprobante.Resultado.RECHAZADO, 2L, AHORA);
+    }
+
+    @Test
+    @DisplayName("dada una página negativa o un tamaño fuera de 1 a 50, cuando se pide el historial, entonces se rechaza")
+    void historialInvalido() {
+        ConsultarHistorialComprobantesUseCase historial = new ConsultarHistorialComprobantesUseCase(revisiones);
+
+        assertThatThrownBy(() -> historial.ejecutar(null, -1, 20)).isInstanceOf(ReservaInvalidaException.class);
+        assertThatThrownBy(() -> historial.ejecutar(null, 0, 51)).isInstanceOf(ReservaInvalidaException.class);
+        historial.ejecutar(null, 0, 20);
+        verify(revisiones).historial(RevisionesComprobante.Filtro.TODOS, 0, 20);
     }
 }

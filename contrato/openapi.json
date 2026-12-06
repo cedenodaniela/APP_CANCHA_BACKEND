@@ -48,6 +48,10 @@
       },
       "BloqueRespuesta" : {
         "properties" : {
+          "estado" : {
+            "enum" : [ "LIBRE", "RESERVADO", "BLOQUEADO" ],
+            "type" : "string"
+          },
           "fin" : {
             "type" : "string"
           },
@@ -232,6 +236,62 @@
           },
           "telefono" : {
             "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "ComprobanteHistorialRespuesta" : {
+        "properties" : {
+          "cancha" : {
+            "type" : "string"
+          },
+          "cliente" : {
+            "type" : "string"
+          },
+          "estadoReserva" : {
+            "enum" : [ "PENDIENTE_COMPROBANTE", "EN_VERIFICACION", "CONFIRMADA", "PAGADA", "COMPLETADA", "EXPIRADA", "RECHAZADA", "NO_ASISTIO", "CANCELADA" ],
+            "type" : "string"
+          },
+          "fecha" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "fin" : {
+            "type" : "string"
+          },
+          "inicio" : {
+            "type" : "string"
+          },
+          "montoEsperado" : {
+            "type" : "number"
+          },
+          "motivoRechazo" : {
+            "type" : "string"
+          },
+          "reservaId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "resultado" : {
+            "enum" : [ "APROBADO", "RECHAZADO" ],
+            "type" : "string"
+          },
+          "revisadoEn" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "revisadoPor" : {
+            "type" : "string"
+          },
+          "subidoEn" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "telefono" : {
+            "type" : "string"
+          },
+          "total" : {
+            "type" : "number"
           }
         },
         "type" : "object"
@@ -643,6 +703,29 @@
           "noLeidos" : {
             "format" : "int64",
             "type" : "integer"
+          },
+          "pagina" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "tamano" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "total" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "PaginaComprobantesRespuesta" : {
+        "properties" : {
+          "comprobantes" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ComprobanteHistorialRespuesta"
+            },
+            "type" : "array"
           },
           "pagina" : {
             "format" : "int32",
@@ -1692,6 +1775,52 @@
           }
         },
         "tags" : [ "cancha-controller" ]
+      }
+    },
+    "/api/v1/comprobantes" : {
+      "get" : {
+        "operationId" : "historial",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "estado",
+          "required" : false,
+          "schema" : {
+            "default" : "TODOS",
+            "enum" : [ "POR_REVISAR", "APROBADOS", "RECHAZADOS", "TODOS" ],
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "pagina",
+          "required" : false,
+          "schema" : {
+            "default" : 0,
+            "format" : "int32",
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "tamano",
+          "required" : false,
+          "schema" : {
+            "default" : 20,
+            "format" : "int32",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaginaComprobantesRespuesta"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "verificacion-controller" ]
       }
     },
     "/api/v1/comprobantes/pendientes" : {

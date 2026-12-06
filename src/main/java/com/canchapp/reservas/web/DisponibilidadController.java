@@ -34,9 +34,14 @@ public class DisponibilidadController {
     public record CanchaDisponibleRespuesta(Long id, String nombre, List<BloqueRespuesta> bloques) {
     }
 
-    /** Un bloque de 1 hora. El precio va como texto con escala 2 («10.00»), igual que las tarifas. */
+    /**
+     * Un bloque de 1 hora. El precio va como texto con escala 2 («10.00»), igual que las tarifas.
+     * {@code estado} dice si está libre, reservado o bloqueado por el administrador; {@code ocupado} se
+     * mantiene para los clientes que aún lo usan.
+     */
     public record BloqueRespuesta(String inicio, String fin, boolean ocupado,
-                                  @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal precio) {
+                                  @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal precio,
+                                  ConsultarDisponibilidadUseCase.EstadoBloque estado) {
     }
 
     private final ConsultarDisponibilidadUseCase consultar;
@@ -86,7 +91,7 @@ public class DisponibilidadController {
     private static DisponibilidadRespuesta aRespuesta(Disponibilidad d) {
         return new DisponibilidadRespuesta(d.fecha(), d.fechasPermitidas(), d.canchas().stream()
                 .map(c -> new CanchaDisponibleRespuesta(c.canchaId(), c.nombre(), c.bloques().stream()
-                        .map(b -> new BloqueRespuesta(b.inicio(), b.fin(), b.ocupado(), b.precio()))
+                        .map(b -> new BloqueRespuesta(b.inicio(), b.fin(), b.ocupado(), b.precio(), b.estado()))
                         .toList()))
                 .toList());
     }
