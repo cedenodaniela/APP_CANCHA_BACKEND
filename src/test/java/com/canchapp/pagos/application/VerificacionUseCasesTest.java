@@ -132,7 +132,20 @@ class VerificacionUseCasesTest {
 
         assertThatThrownBy(() -> verificar.aprobar(9L))
                 .isInstanceOf(ReservaInvalidaException.class)
-                .hasFieldOrPropertyWithValue("codigo", "TRANSICION_INVALIDA");
+                .hasFieldOrPropertyWithValue("codigo", "TRANSICION_INVALIDA")
+                .hasMessage("Este comprobante ya fue verificado.");
+        verifyNoInteractions(notificador);
+    }
+
+    @Test
+    @DisplayName("dada una reserva ya rechazada desde la app, cuando otro administrador la rechaza en el panel, entonces se avisa que ya fue verificado (RF-20)")
+    void yaRechazada() {
+        when(reservas.buscar(9L)).thenReturn(Optional.of(enVerificacion(9L).rechazarComprobante("No llegó")));
+
+        assertThatThrownBy(() -> verificar.rechazar(9L, "Monto incorrecto"))
+                .isInstanceOf(ReservaInvalidaException.class)
+                .hasFieldOrPropertyWithValue("codigo", "TRANSICION_INVALIDA")
+                .hasMessage("Este comprobante ya fue verificado.");
         verifyNoInteractions(notificador);
     }
 
