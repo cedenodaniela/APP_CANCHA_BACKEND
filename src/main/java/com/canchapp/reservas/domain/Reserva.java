@@ -34,6 +34,10 @@ public final class Reserva {
     /** Largo máximo del motivo de rechazo (columna {@code motivo_rechazo}). */
     public static final int MOTIVO_MAXIMO = 300;
 
+    /** Estados a los que solo se llega después de verificar el comprobante (o de pagar de otra forma). */
+    private static final Set<EstadoReserva> YA_VERIFICADA =
+            EnumSet.of(EstadoReserva.PAGADA, EstadoReserva.RECHAZADA, EstadoReserva.COMPLETADA);
+
     private static final ZoneId ZONA = ZoneId.of("America/Guayaquil");
     private static final BigDecimal CERO = BigDecimal.ZERO.setScale(2);
 
@@ -225,6 +229,7 @@ public final class Reserva {
 
     /** EN_VERIFICACION → PAGADA: el administrador aprueba el comprobante (RF-09). */
     public Reserva aprobarComprobante() {
+        exigirComprobanteSinVerificar();
         exigir(EstadoReserva.EN_VERIFICACION, "aprobar el comprobante de");
         return con(EstadoReserva.PAGADA, null);
     }
@@ -235,6 +240,7 @@ public final class Reserva {
      * @see "RN-06 · rechazar exige un motivo"
      */
     public Reserva rechazarComprobante(String motivo) {
+        exigirComprobanteSinVerificar();
         exigir(EstadoReserva.EN_VERIFICACION, "rechazar el comprobante de");
         if (motivo == null || motivo.isBlank()) {
             throw ReservaInvalidaException.datos("Escribe el motivo del rechazo.");
@@ -363,6 +369,16 @@ public final class Reserva {
 
     public Instant fin() {
         return fecha.atStartOfDay(ZONA).plusMinutes(minutoFin).toInstant();
+    }
+
+    /**
+     * Si el comprobante ya se aprobó o rechazó, desde la app o desde el panel, se dice así y no con el
+     * nombre del estado: es lo que ve el segundo administrador que intenta verificarlo (RF-20).
+     */
+    private void exigirComprobanteSinVerificar() {
+        if (YA_VERIFICADA.contains(estado)) {
+            throw ReservaInvalidaException.comprobanteYaVerificado();
+        }
     }
 
     private void exigir(EstadoReserva esperado, String accion) {
