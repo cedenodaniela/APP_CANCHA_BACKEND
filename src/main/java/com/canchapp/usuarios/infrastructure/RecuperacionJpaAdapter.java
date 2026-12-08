@@ -36,6 +36,11 @@ public class RecuperacionJpaAdapter implements TokenRecuperacionRepository {
     }
 
     @Override
+    public Optional<TokenRecuperacion> findUltimoDe(Long usuarioId) {
+        return jpa.findFirstByUsuarioIdOrderByFechaCreacionDescIdDesc(usuarioId).map(RecuperacionJpaAdapter::aDominio);
+    }
+
+    @Override
     @Transactional
     public boolean marcarUsado(Long id, Instant ahora) {
         return jpa.marcarUsado(id, aFechaLocal(ahora)) == 1;

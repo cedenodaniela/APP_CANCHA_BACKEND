@@ -13,6 +13,8 @@ public interface RecuperacionContrasenaEntityRepository extends JpaRepository<Re
 
     Optional<RecuperacionContrasenaEntity> findByHashToken(String hashToken);
 
+    Optional<RecuperacionContrasenaEntity> findFirstByUsuarioIdOrderByFechaCreacionDescIdDesc(Long usuarioId);
+
     /** Marca el enlace como usado solo si nadie lo usó antes; devuelve las filas cambiadas (0 o 1). */
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("update RecuperacionContrasenaEntity r set r.fechaUso = :ahora where r.id = :id and r.fechaUso is null")

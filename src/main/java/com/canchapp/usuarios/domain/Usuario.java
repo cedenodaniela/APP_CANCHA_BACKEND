@@ -74,6 +74,17 @@ public final class Usuario {
                 Objects.requireNonNull(hashContrasena, "hashContrasena"), Rol.ADMINISTRADOR, true, ahora, ahora);
     }
 
+    /**
+     * Crea la cuenta de un administrador invitado desde el panel. Nace activa pero <b>sin
+     * contraseña</b>: no puede iniciar sesión hasta que la crea con el enlace de invitación.
+     *
+     * @see "RF-22: la cuenta no se puede usar hasta que el administrador crea su contraseña"
+     */
+    public static Usuario invitarAdministrador(String nombre, String apellido, String email, Instant ahora) {
+        return new Usuario(null, requerido(nombre, "nombre"), requerido(apellido, "apellido"),
+                normalizarCorreo(email), null, null, Rol.ADMINISTRADOR, true, ahora, ahora);
+    }
+
     /** Reconstruye un usuario ya guardado. Solo lo usan los adaptadores de persistencia. */
     public static Usuario reconstituir(Long id, String nombre, String apellido, String email, String telefono,
                                        String hashContrasena, Rol rol, boolean activo,
@@ -117,6 +128,32 @@ public final class Usuario {
     public Usuario cambiarContrasena(String nuevoHash, Instant ahora) {
         return new Usuario(id, nombre, apellido, email, telefono,
                 Objects.requireNonNull(nuevoHash, "nuevoHash"), rol, activo, fechaCreacion, ahora);
+    }
+
+    /** Devuelve la misma cuenta desactivada: ya no puede iniciar sesión (RF-22). */
+    public Usuario desactivar(Instant ahora) {
+        return new Usuario(id, nombre, apellido, email, telefono, hashContrasena, rol, false, fechaCreacion, ahora);
+    }
+
+    /** Devuelve la misma cuenta activa otra vez, con la contraseña que ya tenía (RF-22). */
+    public Usuario reactivar(Instant ahora) {
+        return new Usuario(id, nombre, apellido, email, telefono, hashContrasena, rol, true, fechaCreacion, ahora);
+    }
+
+    /** {@code true} si la cuenta todavía no creó su contraseña con el enlace de invitación. */
+    public boolean tieneContrasena() {
+        return hashContrasena != null;
+    }
+
+    /**
+     * Estado que muestra el panel para una cuenta de administrador: desactivada, invitada sin
+     * contraseña o activa.
+     */
+    public EstadoCuenta estadoCuenta() {
+        if (!activo) {
+            return EstadoCuenta.INACTIVA;
+        }
+        return tieneContrasena() ? EstadoCuenta.ACTIVA : EstadoCuenta.INVITADA;
     }
 
     /** Solo una cuenta activa y con contraseña definida puede iniciar sesión. */

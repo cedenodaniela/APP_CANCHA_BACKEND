@@ -32,6 +32,11 @@ import com.canchapp.reportes.web.ReporteController;
 import com.canchapp.reservas.application.ConsultarAgendaUseCase;
 import com.canchapp.reservas.web.AgendaController;
 import com.canchapp.shared.infrastructure.seguridad.ConfiguracionSeguridad;
+import com.canchapp.usuarios.application.CambiarEstadoAdministradorUseCase;
+import com.canchapp.usuarios.application.InvitarAdministradorUseCase;
+import com.canchapp.usuarios.application.ListarAdministradoresUseCase;
+import com.canchapp.usuarios.application.ReenviarInvitacionUseCase;
+import com.canchapp.usuarios.web.AdministradorController;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -64,7 +69,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 @WebMvcTest(controllers = {ConfiguracionController.class, CanchaController.class, HorarioController.class,
         TarifaController.class, BloqueoController.class, VerificacionController.class,
-        AgendaController.class, EfectivoController.class, ReporteController.class})
+        AgendaController.class, EfectivoController.class, ReporteController.class,
+        AdministradorController.class})
 @Import(ConfiguracionSeguridad.class)
 @TestPropertySource(properties = "canchapp.seguridad.jwt-secreto=clave-de-prueba-de-al-menos-32-caracteres!!")
 @DisplayName("Permisos de los endpoints del administrador (RNF-02)")
@@ -96,6 +102,10 @@ class PermisosAdministradorTest {
     @MockBean private ConsultarAgendaUseCase consultarAgenda;
     @MockBean private CobrarEfectivoUseCase cobrarEfectivo;
     @MockBean private GenerarReporteUseCase generarReporte;
+    @MockBean private ListarAdministradoresUseCase listarAdministradores;
+    @MockBean private InvitarAdministradorUseCase invitarAdministrador;
+    @MockBean private ReenviarInvitacionUseCase reenviarInvitacion;
+    @MockBean private CambiarEstadoAdministradorUseCase cambiarEstadoAdministrador;
 
     /** Cada endpoint que solo puede usar el administrador. */
     static Stream<String> endpointsDeAdministrador() {
@@ -119,7 +129,11 @@ class PermisosAdministradorTest {
                 "GET /api/v1/agenda",
                 "POST /api/v1/reservas/1/pago-efectivo",
                 "POST /api/v1/reservas/1/inasistencia",
-                "GET /api/v1/reportes");
+                "GET /api/v1/reportes",
+                "GET /api/v1/administradores",
+                "POST /api/v1/administradores",
+                "POST /api/v1/administradores/1/invitacion",
+                "PATCH /api/v1/administradores/1/estado");
     }
 
     private static MockHttpServletRequestBuilder solicitud(String endpoint) {

@@ -59,6 +59,18 @@ public class UserJpaAdapter implements UsuarioRepository {
         return jpa.findByRolAndActivoTrue(Rol.ADMINISTRADOR.name()).stream().map(UserJpaAdapter::aDominio).toList();
     }
 
+    @Override
+    public List<Usuario> findAdministradores() {
+        return jpa.findByRolOrderByNombreAscApellidoAsc(Rol.ADMINISTRADOR.name()).stream()
+                .map(UserJpaAdapter::aDominio).toList();
+    }
+
+    /** Requiere una transacción abierta: el bloqueo dura hasta que esta termina. */
+    @Override
+    public List<Usuario> bloquearAdministradoresActivos() {
+        return jpa.bloquearActivosPorRol(Rol.ADMINISTRADOR.name()).stream().map(UserJpaAdapter::aDominio).toList();
+    }
+
     /**
      * @throws CorreoYaRegistradoException si otra solicitud registró el mismo correo justo antes
      *         (la restricción {@code uq_usuario_email} lo impide en la base de datos)
