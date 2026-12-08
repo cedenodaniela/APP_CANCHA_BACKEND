@@ -34,8 +34,8 @@ import java.util.Set;
  */
 public class ConsultarAgendaUseCase {
 
-    /** Estados que se ven en la agenda. */
-    static final Set<EstadoReserva> EN_AGENDA = EnumSet.of(EstadoReserva.PENDIENTE_COMPROBANTE,
+    /** Estados que se ven en la agenda: los que ocupan u ocuparon el horario. También los usa el tablero (RF-19). */
+    public static final Set<EstadoReserva> EN_AGENDA = EnumSet.of(EstadoReserva.PENDIENTE_COMPROBANTE,
             EstadoReserva.EN_VERIFICACION, EstadoReserva.CONFIRMADA, EstadoReserva.PAGADA, EstadoReserva.COMPLETADA,
             EstadoReserva.NO_ASISTIO);
 

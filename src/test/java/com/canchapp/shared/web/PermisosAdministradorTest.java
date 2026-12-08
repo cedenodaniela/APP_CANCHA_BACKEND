@@ -70,7 +70,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest(controllers = {ConfiguracionController.class, CanchaController.class, HorarioController.class,
         TarifaController.class, BloqueoController.class, VerificacionController.class,
         AgendaController.class, EfectivoController.class, ReporteController.class,
-        AdministradorController.class})
+        AdministradorController.class, com.canchapp.reportes.web.TableroController.class,
+        com.canchapp.pagos.web.CancelacionAdministradorController.class})
 @Import(ConfiguracionSeguridad.class)
 @TestPropertySource(properties = "canchapp.seguridad.jwt-secreto=clave-de-prueba-de-al-menos-32-caracteres!!")
 @DisplayName("Permisos de los endpoints del administrador (RNF-02)")
@@ -106,6 +107,9 @@ class PermisosAdministradorTest {
     @MockBean private InvitarAdministradorUseCase invitarAdministrador;
     @MockBean private ReenviarInvitacionUseCase reenviarInvitacion;
     @MockBean private CambiarEstadoAdministradorUseCase cambiarEstadoAdministrador;
+    @MockBean private com.canchapp.reservas.application.ConsultarAgendaSemanalUseCase consultarAgendaSemanal;
+    @MockBean private com.canchapp.reportes.application.ConsultarTableroUseCase consultarTablero;
+    @MockBean private com.canchapp.pagos.application.CancelarReservaUseCase cancelarReserva;
 
     /** Cada endpoint que solo puede usar el administrador. */
     static Stream<String> endpointsDeAdministrador() {
@@ -133,7 +137,10 @@ class PermisosAdministradorTest {
                 "GET /api/v1/administradores",
                 "POST /api/v1/administradores",
                 "POST /api/v1/administradores/1/invitacion",
-                "PATCH /api/v1/administradores/1/estado");
+                "PATCH /api/v1/administradores/1/estado",
+                "GET /api/v1/agenda/semana",
+                "GET /api/v1/tablero",
+                "POST /api/v1/agenda/reservas/1/cancelar");
     }
 
     private static MockHttpServletRequestBuilder solicitud(String endpoint) {

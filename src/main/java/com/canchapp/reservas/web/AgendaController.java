@@ -2,6 +2,10 @@ package com.canchapp.reservas.web;
 
 import com.canchapp.horarios.domain.Bloqueo;
 import com.canchapp.horarios.domain.HoraDelDia;
+import com.canchapp.horarios.domain.HorarioDia;
+import com.canchapp.reservas.application.ConsultarAgendaSemanalUseCase;
+import com.canchapp.reservas.application.ConsultarAgendaSemanalUseCase.AgendaSemanal;
+import com.canchapp.reservas.application.ConsultarAgendaSemanalUseCase.ReservaSemana;
 import com.canchapp.reservas.application.ConsultarAgendaUseCase;
 import com.canchapp.reservas.application.ConsultarAgendaUseCase.Agenda;
 import com.canchapp.reservas.application.ConsultarAgendaUseCase.ReservaDelDia;
@@ -22,7 +26,7 @@ import java.time.format.DateTimeParseException;
 import java.util.List;
 
 /**
- * Agenda del día del administrador (RF-15): lo que pasa hoy (o en otra fecha) en cada cancha.
+ * Agenda del administrador: la del día (RF-15), que usa la app, y la semanal del panel web (RF-19).
  * Solo el administrador.
  */
 @RestController
@@ -47,10 +51,79 @@ public class AgendaController {
     public record BloqueoAgendaRespuesta(Long id, String inicio, String fin, String motivo) {
     }
 
-    private final ConsultarAgendaUseCase consultar;
+    /**
+     * Agenda de lunes a domingo (RF-19).
+     *
+     * @param minutosBloque duración de un bloque de reserva (RN-01): el panel dibuja la grilla con este paso
+     */
+    public record AgendaSemanalRespuesta(LocalDate desde, LocalDate hasta, int minutosBloque,
+                                         List<DiaSemanaRespuesta> dias, List<CanchaSemanaRespuesta> canchas,
+                                         List<ReservaSemanaRespuesta> reservas,
+                                         List<BloqueoSemanaRespuesta> bloqueos) {
+    }
 
-    public AgendaController(ConsultarAgendaUseCase consultar) {
+    /** Horario de atención de una fecha; {@code apertura} y {@code cierre} son {@code null} si cierra. */
+    public record DiaSemanaRespuesta(LocalDate fecha, boolean abierto, String apertura, String cierre) {
+    }
+
+    public record CanchaSemanaRespuesta(Long id, String nombre, boolean activa) {
+    }
+
+    /**
+     * Una reserva de la semana.
+     *
+     * @param cancelable       el administrador puede cancelarla ahora (mismo plazo que RF-12)
+     * @param tieneComprobante tiene un comprobante de transferencia que se puede abrir (RF-20)
+     */
+    public record ReservaSemanaRespuesta(Long id, Long canchaId, LocalDate fecha, String inicio, String fin,
+                                         EstadoReserva estado, MetodoPago metodoPago,
+                                         @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal total,
+                                         @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal montoAPagar,
+                                         String cliente, String telefono, boolean cancelable,
+                                         boolean tieneComprobante) {
+    }
+
+    /** {@code canchaId} es {@code null} si el bloqueo es de todo el complejo. */
+    public record BloqueoSemanaRespuesta(Long id, Long canchaId, LocalDate fecha, String inicio, String fin,
+                                         String motivo) {
+    }
+
+    private final ConsultarAgendaUseCase consultar;
+    private final ConsultarAgendaSemanalUseCase consultarSemana;
+
+    public AgendaController(ConsultarAgendaUseCase consultar, ConsultarAgendaSemanalUseCase consultarSemana) {
         this.consultar = consultar;
+        this.consultarSemana = consultarSemana;
+    }
+
+    /**
+     * @param fecha opcional, «AAAA-MM-DD», cualquier día de la semana; sin ella, la semana de hoy
+     * @return 200 con la semana de lunes a domingo que contiene la fecha; 400 si la fecha no tiene ese
+     *         formato; 403 si no es administrador
+     */
+    @GetMapping("/semana")
+    public AgendaSemanalRespuesta semana(@RequestParam(required = false) String fecha) {
+        AgendaSemanal a = consultarSemana.ejecutar(leerFecha(fecha));
+        return new AgendaSemanalRespuesta(a.desde(), a.hasta(), Reserva.MINUTOS_BLOQUE,
+                a.dias().stream().map(d -> aDia(d.fecha(), d.horario())).toList(),
+                a.canchas().stream().map(c -> new CanchaSemanaRespuesta(c.getId(), c.getNombre(), c.isActiva())).toList(),
+                a.reservas().stream().map(AgendaController::aReservaSemana).toList(),
+                a.bloqueos().stream().map(b -> new BloqueoSemanaRespuesta(b.id(), b.canchaId(), b.fecha(),
+                        b.inicio().texto(), b.fin().texto(), b.motivo())).toList());
+    }
+
+    private static DiaSemanaRespuesta aDia(LocalDate fecha, HorarioDia h) {
+        return h.abierto()
+                ? new DiaSemanaRespuesta(fecha, true, h.apertura().texto(), h.cierre().texto())
+                : new DiaSemanaRespuesta(fecha, false, null, null);
+    }
+
+    private static ReservaSemanaRespuesta aReservaSemana(ReservaSemana s) {
+        Reserva r = s.reserva();
+        return new ReservaSemanaRespuesta(r.getId(), r.getCanchaId(), r.getFecha(),
+                new HoraDelDia(r.getMinutoInicio()).texto(), new HoraDelDia(r.getMinutoFin()).texto(), r.getEstado(),
+                r.getMetodoPago(), r.getTotal(), r.montoAPagar(), s.cliente(), s.telefono(), s.cancelable(),
+                s.tieneComprobante());
     }
 
     /**
