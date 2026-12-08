@@ -110,6 +110,8 @@ public class ConfiguracionSeguridad {
         cors.setAllowedOrigins(propiedades.corsOrigenes());
         cors.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         cors.setAllowedHeaders(List.of("Authorization", "Content-Type"));
+        // El panel lee el nombre del archivo del CSV de reportes (RF-23).
+        cors.setExposedHeaders(List.of("Content-Disposition"));
         UrlBasedCorsConfigurationSource fuente = new UrlBasedCorsConfigurationSource();
         fuente.registerCorsConfiguration("/api/**", cors);
         return fuente;

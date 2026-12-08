@@ -24,16 +24,18 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(controllers = ReporteController.class)
 @Import(ConfiguracionSeguridad.class)
 @TestPropertySource(properties = "canchapp.seguridad.jwt-secreto=clave-de-prueba-de-al-menos-32-caracteres!!")
-@DisplayName("API de reportes (RF-17)")
+@DisplayName("API de reportes (RF-17, RF-23)")
 class ReporteControllerTest {
 
     private static final LocalDate HOY = LocalDate.of(2026, 11, 28);
@@ -68,5 +70,40 @@ class ReporteControllerTest {
                 .andExpect(jsonPath("$.porFranja[0].inicio").value("10:00"))
                 .andExpect(jsonPath("$.porCancha[0].porFranja[0].ocupacion.porcentaje").value("17.9"))
                 .andExpect(jsonPath("$.inasistentes[0].nombre").value("Ana Mera"));
+    }
+
+    private static Reporte reporteDeUnDia() {
+        Ocupacion o = new Ocupacion(new BigDecimal("28.0"), new BigDecimal("5.0"), new BigDecimal("17.9"));
+        return new Reporte(HOY, HOY, o, List.of(), List.of(),
+                new Ingresos(new BigDecimal("30.00"), new BigDecimal("20.00"), new BigDecimal("50.00"), new BigDecimal("10.00")),
+                new Conteos(2, 1, new BigDecimal("25.00"), 1, 0, 1),
+                List.of(new Dia(HOY, new BigDecimal("5.0"), new BigDecimal("50.00"))),
+                List.of(new ClienteInasistente(7L, "Ana Mera", "0991234567", 1)));
+    }
+
+    @Test
+    @DisplayName("dado un administrador, cuando exporta el reporte, entonces recibe el CSV del mismo rango como archivo adjunto")
+    void exportaCsv() throws Exception {
+        when(generar.ejecutar(HOY, HOY)).thenReturn(reporteDeUnDia());
+
+        byte[] cuerpo = mvc.perform(get("/api/v1/reportes/csv").param("desde", "2026-11-28").param("hasta", "2026-11-28")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMINISTRADOR"))))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Type", "text/csv;charset=UTF-8"))
+                .andExpect(header().string("Content-Disposition",
+                        "attachment; filename=\"reporte-canchapp-2026-11-28-a-2026-11-28.csv\""))
+                .andReturn().getResponse().getContentAsByteArray();
+
+        String csv = new String(cuerpo, java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(csv).startsWith(ReporteCsv.BOM).contains("Cobrado (transferencias + efectivo);50,00", "Ana Mera;0991234567;1");
+    }
+
+    @Test
+    @DisplayName("dada una fecha mal escrita, cuando exporta, entonces recibe 400 con el mensaje en JSON")
+    void exportaConFechaInvalida() throws Exception {
+        mvc.perform(get("/api/v1/reportes/csv").param("desde", "28/11/2026")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMINISTRADOR"))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.mensaje").value("La fecha debe tener el formato AAAA-MM-DD."));
     }
 }
