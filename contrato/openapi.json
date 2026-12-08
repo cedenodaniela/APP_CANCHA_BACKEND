@@ -2465,6 +2465,40 @@
         "tags" : [ "reporte-controller" ]
       }
     },
+    "/api/v1/reportes/csv" : {
+      "get" : {
+        "operationId" : "csv",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "desde",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "hasta",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "text/csv" : {
+                "schema" : {
+                  "format" : "binary",
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "Archivo CSV (UTF-8 con BOM, separado por punto y coma)"
+          }
+        },
+        "tags" : [ "reporte-controller" ]
+      }
+    },
     "/api/v1/reservas" : {
       "post" : {
         "operationId" : "reservar",

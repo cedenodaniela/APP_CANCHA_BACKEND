@@ -4,6 +4,13 @@ import com.canchapp.reportes.application.GenerarReporteUseCase;
 import com.canchapp.reportes.application.GenerarReporteUseCase.Reporte;
 import com.canchapp.reservas.domain.ReservaInvalidaException;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -11,13 +18,14 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.List;
 
 /**
  * Reportes del administrador (RF-17): ocupación por cancha y franja, ingresos, cancelaciones e inasistencias
- * con la lista de clientes. Solo el administrador.
+ * con la lista de clientes, y su exportación a CSV para el panel web (RF-23). Solo el administrador.
  */
 @RestController
 @RequestMapping("/api/v1/reportes")
@@ -78,6 +86,29 @@ public class ReporteController {
     public ReporteRespuesta reporte(@RequestParam(required = false) String desde,
                                     @RequestParam(required = false) String hasta) {
         return aRespuesta(generar.ejecutar(leer(desde), leer(hasta)));
+    }
+
+    /**
+     * El mismo reporte en CSV, para el panel web (RF-23). Lo genera el backend para que el filtro, los
+     * permisos y la zona horaria se apliquen en un solo lugar y los valores sean los de la pantalla.
+     *
+     * @param desde opcional, «AAAA-MM-DD»; sin ella, hace 6 días
+     * @param hasta opcional, «AAAA-MM-DD»; sin ella, hoy
+     * @return 200 con el archivo {@code text/csv} en UTF-8; 400 si las fechas no sirven o el rango pasa de
+     *         92 días; 403 si no es administrador
+     * @see ReporteCsv
+     */
+    @GetMapping("/csv")
+    @ApiResponse(responseCode = "200", description = "Archivo CSV (UTF-8 con BOM, separado por punto y coma)",
+            content = @Content(mediaType = "text/csv", schema = @Schema(type = "string", format = "binary")))
+    public ResponseEntity<byte[]> csv(@RequestParam(required = false) String desde,
+                                      @RequestParam(required = false) String hasta) {
+        Reporte reporte = generar.ejecutar(leer(desde), leer(hasta));
+        return ResponseEntity.ok()
+                .contentType(new MediaType("text", "csv", StandardCharsets.UTF_8))
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        ContentDisposition.attachment().filename(ReporteCsv.nombreArchivo(reporte)).build().toString())
+                .body(ReporteCsv.generar(reporte).getBytes(StandardCharsets.UTF_8));
     }
 
     private static LocalDate leer(String fecha) {

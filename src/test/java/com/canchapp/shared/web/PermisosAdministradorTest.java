@@ -134,6 +134,7 @@ class PermisosAdministradorTest {
                 "POST /api/v1/reservas/1/pago-efectivo",
                 "POST /api/v1/reservas/1/inasistencia",
                 "GET /api/v1/reportes",
+                "GET /api/v1/reportes/csv",
                 "GET /api/v1/administradores",
                 "POST /api/v1/administradores",
                 "POST /api/v1/administradores/1/invitacion",
