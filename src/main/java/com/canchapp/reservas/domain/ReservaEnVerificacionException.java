@@ -9,8 +9,16 @@ import com.canchapp.shared.domain.ExcepcionNegocio;
 public class ReservaEnVerificacionException extends ExcepcionNegocio {
 
     public ReservaEnVerificacionException() {
-        super("RESERVA_EN_VERIFICACION",
-                "Tu pago está en verificación y la reserva no se puede cancelar todavía. Avisamos al administrador para que lo revise.",
-                Tipo.CONFLICTO);
+        this("Tu pago está en verificación y la reserva no se puede cancelar todavía. Avisamos al administrador para que lo revise.");
+    }
+
+    private ReservaEnVerificacionException(String mensaje) {
+        super("RESERVA_EN_VERIFICACION", mensaje, Tipo.CONFLICTO);
+    }
+
+    /** El administrador intenta cancelarla desde el panel (RF-19): primero debe verificar el comprobante. */
+    public static ReservaEnVerificacionException paraAdministrador() {
+        return new ReservaEnVerificacionException(
+                "El comprobante de esta reserva está en verificación. Apruébalo o recházalo antes de cancelarla.");
     }
 }

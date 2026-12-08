@@ -47,6 +47,47 @@
         },
         "type" : "object"
       },
+      "AgendaSemanalRespuesta" : {
+        "properties" : {
+          "bloqueos" : {
+            "items" : {
+              "$ref" : "#/components/schemas/BloqueoSemanaRespuesta"
+            },
+            "type" : "array"
+          },
+          "canchas" : {
+            "items" : {
+              "$ref" : "#/components/schemas/CanchaSemanaRespuesta"
+            },
+            "type" : "array"
+          },
+          "desde" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "dias" : {
+            "items" : {
+              "$ref" : "#/components/schemas/DiaSemanaRespuesta"
+            },
+            "type" : "array"
+          },
+          "hasta" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "minutosBloque" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "reservas" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ReservaSemanaRespuesta"
+            },
+            "type" : "array"
+          }
+        },
+        "type" : "object"
+      },
       "AvisoRespuesta" : {
         "properties" : {
           "creadoEn" : {
@@ -138,6 +179,48 @@
           },
           "motivo" : {
             "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "BloqueoSemanaRespuesta" : {
+        "properties" : {
+          "canchaId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "fecha" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "fin" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "inicio" : {
+            "type" : "string"
+          },
+          "motivo" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "CancelacionAdministradorRespuesta" : {
+        "properties" : {
+          "estado" : {
+            "enum" : [ "PENDIENTE_COMPROBANTE", "EN_VERIFICACION", "CONFIRMADA", "PAGADA", "COMPLETADA", "EXPIRADA", "RECHAZADA", "NO_ASISTIO", "CANCELADA" ],
+            "type" : "string"
+          },
+          "reservaId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "saldoAcreditado" : {
+            "type" : "number"
           }
         },
         "type" : "object"
@@ -253,6 +336,35 @@
           },
           "tipoCesped" : {
             "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "CanchaSemanaRespuesta" : {
+        "properties" : {
+          "activa" : {
+            "type" : "boolean"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "nombre" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "CobradoRespuesta" : {
+        "properties" : {
+          "efectivo" : {
+            "type" : "number"
+          },
+          "total" : {
+            "type" : "number"
+          },
+          "transferencias" : {
+            "type" : "number"
           }
         },
         "type" : "object"
@@ -510,6 +622,24 @@
           },
           "horasReservadas" : {
             "type" : "number"
+          }
+        },
+        "type" : "object"
+      },
+      "DiaSemanaRespuesta" : {
+        "properties" : {
+          "abierto" : {
+            "type" : "boolean"
+          },
+          "apertura" : {
+            "type" : "string"
+          },
+          "cierre" : {
+            "type" : "string"
+          },
+          "fecha" : {
+            "format" : "date",
+            "type" : "string"
           }
         },
         "type" : "object"
@@ -1022,6 +1152,55 @@
         },
         "type" : "object"
       },
+      "ReservaSemanaRespuesta" : {
+        "properties" : {
+          "cancelable" : {
+            "type" : "boolean"
+          },
+          "canchaId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "cliente" : {
+            "type" : "string"
+          },
+          "estado" : {
+            "enum" : [ "PENDIENTE_COMPROBANTE", "EN_VERIFICACION", "CONFIRMADA", "PAGADA", "COMPLETADA", "EXPIRADA", "RECHAZADA", "NO_ASISTIO", "CANCELADA" ],
+            "type" : "string"
+          },
+          "fecha" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "fin" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "inicio" : {
+            "type" : "string"
+          },
+          "metodoPago" : {
+            "enum" : [ "TRANSFERENCIA", "EFECTIVO", "SALDO_FAVOR" ],
+            "type" : "string"
+          },
+          "montoAPagar" : {
+            "type" : "number"
+          },
+          "telefono" : {
+            "type" : "string"
+          },
+          "tieneComprobante" : {
+            "type" : "boolean"
+          },
+          "total" : {
+            "type" : "number"
+          }
+        },
+        "type" : "object"
+      },
       "ReservaSolicitud" : {
         "properties" : {
           "bloques" : {
@@ -1255,6 +1434,29 @@
         },
         "type" : "object"
       },
+      "TableroRespuesta" : {
+        "properties" : {
+          "cobrado" : {
+            "$ref" : "#/components/schemas/CobradoRespuesta"
+          },
+          "comprobantesPorVerificar" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "fecha" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "ocupacion" : {
+            "$ref" : "#/components/schemas/OcupacionRespuesta"
+          },
+          "reservasDelDia" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
       "TarifaDto" : {
         "properties" : {
           "dias" : {
@@ -1476,6 +1678,59 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/AgendaRespuesta"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "agenda-controller" ]
+      }
+    },
+    "/api/v1/agenda/reservas/{id}/cancelar" : {
+      "post" : {
+        "operationId" : "cancelar_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CancelacionAdministradorRespuesta"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "cancelacion-administrador-controller" ]
+      }
+    },
+    "/api/v1/agenda/semana" : {
+      "get" : {
+        "operationId" : "semana",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "fecha",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AgendaSemanalRespuesta"
                 }
               }
             },
@@ -2580,6 +2835,32 @@
           }
         },
         "tags" : [ "saldo-controller" ]
+      }
+    },
+    "/api/v1/tablero" : {
+      "get" : {
+        "operationId" : "tablero",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "fecha",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TableroRespuesta"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "tablero-controller" ]
       }
     },
     "/api/v1/tarifas" : {

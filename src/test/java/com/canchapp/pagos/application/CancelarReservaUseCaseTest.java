@@ -188,4 +188,41 @@ class CancelarReservaUseCaseTest {
                 .hasFieldOrPropertyWithValue("codigo", "TRANSICION_INVALIDA");
         verify(saldos, never()).acreditar(any(), eq(9L), any(), any(), any());
     }
+
+    @Test
+    @DisplayName("dada una reserva pagada a las 18:00, cuando el administrador la cancela desde el panel, entonces el total pasa al saldo del cliente y se le avisa (RF-19)")
+    void administradorCancela() {
+        when(reservas.buscar(9L)).thenReturn(Optional.of(reserva(EstadoReserva.PAGADA, 18)));
+
+        Cancelacion c = cancelar.ejecutarComoAdministrador(9L);
+
+        assertThat(c.reserva().getEstado()).isEqualTo(EstadoReserva.CANCELADA);
+        verify(saldos).acreditar(CLIENTE, 9L, TipoMovimientoSaldo.CANCELACION, new BigDecimal("25.00"), AHORA);
+        verify(notificador).notificar(argThat(a -> a.usuarioId().equals(CLIENTE) && a.tipo() == TipoAviso.RESERVA_CANCELADA
+                && a.mensaje().startsWith("El complejo canceló tu reserva") && a.mensaje().contains("$25.00")));
+        verify(notificador, never()).notificarAdministradores(any(), any(), any(), any(), any());
+        assertThat(transaccionesAbiertas).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("dada una reserva en verificación, cuando el administrador la cancela, entonces le pide verificar el comprobante primero y no alerta (RN-11)")
+    void administradorEnVerificacion() {
+        when(reservas.buscar(9L)).thenReturn(Optional.of(reserva(EstadoReserva.EN_VERIFICACION, 18)));
+
+        assertThatThrownBy(() -> cancelar.ejecutarComoAdministrador(9L))
+                .isInstanceOf(ReservaEnVerificacionException.class)
+                .hasMessageContaining("Apruébalo o recházalo");
+        verify(reservas, never()).guardar(any());
+        verifyNoInteractions(notificador);
+    }
+
+    @Test
+    @DisplayName("dada una reserva a las 12:00, cuando el administrador la cancela a las 10:00, entonces aplica el mismo plazo que el cliente (RN-09)")
+    void administradorFueraDePlazo() {
+        when(reservas.buscar(9L)).thenReturn(Optional.of(reserva(EstadoReserva.CONFIRMADA, 12)));
+
+        assertThatThrownBy(() -> cancelar.ejecutarComoAdministrador(9L))
+                .isInstanceOf(ReservaInvalidaException.class)
+                .hasFieldOrPropertyWithValue("codigo", "FUERA_DE_PLAZO");
+    }
 }

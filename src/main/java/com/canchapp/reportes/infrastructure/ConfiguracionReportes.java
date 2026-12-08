@@ -5,6 +5,7 @@ import com.canchapp.horarios.domain.BloqueoRepository;
 import com.canchapp.horarios.domain.HorarioRepository;
 import com.canchapp.horarios.domain.TarifaRepository;
 import com.canchapp.pagos.domain.SaldoRepository;
+import com.canchapp.reportes.application.ConsultarTableroUseCase;
 import com.canchapp.reportes.application.GenerarReporteUseCase;
 import com.canchapp.reservas.domain.ReservaRepository;
 import com.canchapp.usuarios.domain.UsuarioRepository;
@@ -23,5 +24,11 @@ public class ConfiguracionReportes {
                                                        TarifaRepository tarifas, UsuarioRepository usuarios,
                                                        SaldoRepository saldos, Clock reloj) {
         return new GenerarReporteUseCase(reservas, canchas, horarios, bloqueos, tarifas, usuarios, saldos, reloj);
+    }
+
+    @Bean
+    public ConsultarTableroUseCase consultarTableroUseCase(GenerarReporteUseCase reportes, ReservaRepository reservas,
+                                                           Clock reloj) {
+        return new ConsultarTableroUseCase(reportes, reservas, reloj);
     }
 }

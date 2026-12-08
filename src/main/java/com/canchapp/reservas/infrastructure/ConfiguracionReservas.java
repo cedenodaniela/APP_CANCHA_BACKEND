@@ -8,6 +8,7 @@ import com.canchapp.horarios.domain.TarifaRepository;
 import com.canchapp.notificaciones.domain.Notificador;
 import com.canchapp.reservas.application.AvisarExpiracionUseCase;
 import com.canchapp.reservas.application.CompletarReservasUseCase;
+import com.canchapp.reservas.application.ConsultarAgendaSemanalUseCase;
 import com.canchapp.reservas.application.ConsultarAgendaUseCase;
 import com.canchapp.reservas.application.ConsultarDisponibilidadUseCase;
 import com.canchapp.reservas.application.ExpirarReservasUseCase;
@@ -92,5 +93,12 @@ public class ConfiguracionReservas {
                                                          BloqueoRepository bloqueos, UsuarioRepository usuarios,
                                                          Clock reloj) {
         return new ConsultarAgendaUseCase(reservas, canchas, bloqueos, usuarios, reloj);
+    }
+
+    @Bean
+    public ConsultarAgendaSemanalUseCase consultarAgendaSemanalUseCase(
+            ReservaRepository reservas, CanchaRepository canchas, BloqueoRepository bloqueos, HorarioRepository horarios,
+            UsuarioRepository usuarios, ConfiguracionRepository configuracion, Clock reloj) {
+        return new ConsultarAgendaSemanalUseCase(reservas, canchas, bloqueos, horarios, usuarios, configuracion, reloj);
     }
 }

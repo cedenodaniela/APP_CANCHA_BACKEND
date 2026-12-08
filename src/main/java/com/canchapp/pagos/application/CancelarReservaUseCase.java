@@ -93,6 +93,47 @@ public class CancelarReservaUseCase {
         });
     }
 
+    /**
+     * El administrador cancela la reserva de un cliente desde la agenda del panel (RF-19), con las mismas
+     * reglas que el cliente (RF-12): hasta {@code horasPlazoCancelacion} antes, lo pagado pasa al saldo a
+     * favor del cliente y nunca se devuelve dinero. Una reserva {@code EN_VERIFICACION} no se cancela: el
+     * administrador primero aprueba o rechaza su comprobante (RN-11).
+     *
+     * @throws ReservaNoEncontradaException   si no existe
+     * @throws ReservaEnVerificacionException si el comprobante está en verificación (RN-11)
+     * @throws ReservaInvalidaException       {@code FUERA_DE_PLAZO} (RN-09) o {@code TRANSICION_INVALIDA}
+     * @see "RF-19: el panel permite cancelar cuando RF-12 lo permite"
+     */
+    public Cancelacion ejecutarComoAdministrador(Long reservaId) {
+        Reserva reserva = reservas.buscar(reservaId).orElseThrow(ReservaNoEncontradaException::new);
+        if (reserva.getEstado() == EstadoReserva.EN_VERIFICACION) {
+            throw ReservaEnVerificacionException.paraAdministrador();
+        }
+        Instant ahora = reloj.instant();
+        Reserva cancelada = reserva.cancelar(ahora, configuracion.obtener().politica().horasPlazoCancelacion());
+        BigDecimal aSaldo = reserva.montoQueVuelveAlCancelar();
+        Long clienteId = reserva.getClienteId();
+        return transacciones.enTransaccion(() -> {
+            Reserva guardada = reservas.guardar(cancelada);
+            BigDecimal saldo = aSaldo.signum() > 0
+                    ? saldos.acreditar(clienteId, guardada.getId(), TipoMovimientoSaldo.CANCELACION, aSaldo, ahora)
+                    : saldos.saldoDe(clienteId);
+            avisarCancelacionDelComplejo(guardada, aSaldo, saldo, ahora);
+            return new Cancelacion(guardada, aSaldo, saldo);
+        });
+    }
+
+    /** RF-16: el cliente se entera de que el complejo canceló su reserva y de cuánto saldo recibió. */
+    private void avisarCancelacionDelComplejo(Reserva cancelada, BigDecimal aSaldo, BigDecimal saldo, Instant ahora) {
+        String mensaje = "El complejo canceló tu reserva del " + TextosAviso.horario(cancelada) + ".";
+        if (aSaldo.signum() > 0) {
+            mensaje += " Se agregaron $" + aSaldo.toPlainString() + " a tu saldo a favor. Tu saldo es $"
+                    + saldo.toPlainString() + ".";
+        }
+        notificador.notificar(new Aviso(cancelada.getClienteId(), cancelada.getId(), TipoAviso.RESERVA_CANCELADA,
+                "Reserva cancelada", mensaje, ahora));
+    }
+
     /** RF-16: al cliente, el saldo que se le agregó; al administrador, que el horario quedó libre. */
     private void avisarCancelacion(Reserva cancelada, BigDecimal aSaldo, BigDecimal saldo, Instant ahora) {
         String horario = TextosAviso.horario(cancelada);
