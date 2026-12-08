@@ -49,8 +49,9 @@ public class UserEntity {
     @Column(name = "email", nullable = false, length = 150, unique = true)
     private String email;
 
-    @Column(name = "password", nullable = false, length = 255)
-    private String password; // Encriptado con BCrypt
+    /** Hash BCrypt. Nulo solo en un administrador invitado que aún no crea su contraseña (RF-22). */
+    @Column(name = "password", length = 255)
+    private String password;
 
     @Column(name = "rol", nullable = false, length = 20)
     private String rol; // 'CLIENTE' o 'ADMINISTRADOR' como String
