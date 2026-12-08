@@ -60,6 +60,11 @@ public final class TokenRecuperacion {
         }
     }
 
+    /** {@code true} si el enlace todavía no se usó ni venció. */
+    public boolean estaVigente(Instant ahora) {
+        return usadoEn == null && ahora.isBefore(venceEn);
+    }
+
     /** Hash SHA-256 en hexadecimal con el que se guarda y se busca un token. */
     public static String hash(String tokenEnClaro) {
         try {

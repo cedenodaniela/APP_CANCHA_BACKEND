@@ -1,6 +1,37 @@
 {
   "components" : {
     "schemas" : {
+      "AdministradorRespuesta" : {
+        "properties" : {
+          "apellido" : {
+            "type" : "string"
+          },
+          "cuentaPropia" : {
+            "type" : "boolean"
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "estado" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "invitacionVenceEn" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "invitacionVencida" : {
+            "type" : "boolean"
+          },
+          "nombre" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "AgendaRespuesta" : {
         "properties" : {
           "canchas" : {
@@ -587,6 +618,20 @@
         },
         "type" : "object"
       },
+      "InvitacionRespuesta" : {
+        "properties" : {
+          "administrador" : {
+            "$ref" : "#/components/schemas/AdministradorRespuesta"
+          },
+          "correoEnviado" : {
+            "type" : "boolean"
+          },
+          "mensaje" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "LoginRespuesta" : {
         "properties" : {
           "expiraEn" : {
@@ -1149,6 +1194,20 @@
         },
         "type" : "object"
       },
+      "SolicitudInvitacion" : {
+        "properties" : {
+          "apellido" : {
+            "type" : "string"
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "nombre" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "SolicitudRechazo" : {
         "properties" : {
           "motivo" : {
@@ -1289,6 +1348,117 @@
   },
   "openapi" : "3.0.1",
   "paths" : {
+    "/api/v1/administradores" : {
+      "get" : {
+        "operationId" : "listar_4",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/AdministradorRespuesta"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "administrador-controller" ]
+      },
+      "post" : {
+        "operationId" : "invitar",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SolicitudInvitacion"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/InvitacionRespuesta"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "administrador-controller" ]
+      }
+    },
+    "/api/v1/administradores/{id}/estado" : {
+      "patch" : {
+        "operationId" : "cambiarEstado_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SolicitudEstado"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdministradorRespuesta"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "administrador-controller" ]
+      }
+    },
+    "/api/v1/administradores/{id}/invitacion" : {
+      "post" : {
+        "operationId" : "reenviar",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/InvitacionRespuesta"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "administrador-controller" ]
+      }
+    },
     "/api/v1/agenda" : {
       "get" : {
         "operationId" : "agenda",

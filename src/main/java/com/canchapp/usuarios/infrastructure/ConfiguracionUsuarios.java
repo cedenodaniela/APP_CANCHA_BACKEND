@@ -1,12 +1,17 @@
 package com.canchapp.usuarios.infrastructure;
 
+import com.canchapp.usuarios.application.CambiarEstadoAdministradorUseCase;
 import com.canchapp.usuarios.application.IniciarSesionUseCase;
+import com.canchapp.usuarios.application.InvitarAdministradorUseCase;
+import com.canchapp.usuarios.application.ListarAdministradoresUseCase;
+import com.canchapp.usuarios.application.ReenviarInvitacionUseCase;
 import com.canchapp.usuarios.application.RegistrarUsuarioUseCase;
 import com.canchapp.usuarios.application.SembrarAdministradorInicialUseCase;
 import com.canchapp.usuarios.application.RestablecerContrasenaUseCase;
 import com.canchapp.usuarios.application.SolicitarRecuperacionUseCase;
 import com.canchapp.usuarios.domain.CodificadorContrasena;
 import com.canchapp.usuarios.domain.EmisorToken;
+import com.canchapp.usuarios.domain.EnviadorCorreoInvitacion;
 import com.canchapp.usuarios.domain.EnviadorCorreoRecuperacion;
 import com.canchapp.usuarios.domain.GeneradorToken;
 import com.canchapp.usuarios.domain.TokenRecuperacionRepository;
@@ -61,5 +66,34 @@ public class ConfiguracionUsuarios {
                                                      CodificadorContrasena codificador,
                                                      EmisorToken emisor) {
         return new IniciarSesionUseCase(usuarios, codificador, emisor);
+    }
+
+    @Bean
+    public ListarAdministradoresUseCase listarAdministradoresUseCase(UsuarioRepository usuarios,
+                                                                     TokenRecuperacionRepository tokens, Clock reloj) {
+        return new ListarAdministradoresUseCase(usuarios, tokens, reloj);
+    }
+
+    @Bean
+    public InvitarAdministradorUseCase invitarAdministradorUseCase(
+            UsuarioRepository usuarios, TokenRecuperacionRepository tokens, GeneradorToken generador,
+            EnviadorCorreoInvitacion correo, Clock reloj,
+            @Value("${canchapp.invitacion.url-enlace}") String urlEnlace) {
+        return new InvitarAdministradorUseCase(usuarios, tokens, generador, correo, reloj, urlEnlace);
+    }
+
+    @Bean
+    public ReenviarInvitacionUseCase reenviarInvitacionUseCase(
+            UsuarioRepository usuarios, TokenRecuperacionRepository tokens, GeneradorToken generador,
+            EnviadorCorreoInvitacion correo, Clock reloj,
+            @Value("${canchapp.invitacion.url-enlace}") String urlEnlace) {
+        return new ReenviarInvitacionUseCase(usuarios, tokens, generador, correo, reloj, urlEnlace);
+    }
+
+    @Bean
+    public CambiarEstadoAdministradorUseCase cambiarEstadoAdministradorUseCase(UsuarioRepository usuarios,
+                                                                               TokenRecuperacionRepository tokens,
+                                                                               Clock reloj) {
+        return new CambiarEstadoAdministradorUseCase(usuarios, tokens, reloj);
     }
 }

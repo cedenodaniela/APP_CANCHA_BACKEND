@@ -23,6 +23,17 @@ public interface UsuarioRepository {
     /** Las cuentas de administrador activas, para avisarles (RN-11). */
     List<Usuario> findAdministradoresActivos();
 
+    /** Todas las cuentas de administrador, activas o no, para la lista del panel (RF-22). */
+    List<Usuario> findAdministradores();
+
+    /**
+     * Las cuentas de administrador activas, <b>bloqueadas</b> hasta que termine la transacción.
+     * <p>
+     * Si dos administradores se desactivan entre sí al mismo tiempo, el segundo espera al primero
+     * y ve la cuenta ya desactivada: así nunca quedan los dos fuera (RF-22).
+     */
+    List<Usuario> bloquearAdministradoresActivos();
+
     /** Inserta o actualiza y devuelve el usuario con su id. */
     Usuario save(Usuario usuario);
   

@@ -19,6 +19,9 @@ public interface TokenRecuperacionRepository {
      */
     boolean marcarUsado(Long id, Instant ahora);
 
+    /** El último enlace emitido para el usuario, usado o no (RF-22: estado de la invitación). */
+    Optional<TokenRecuperacion> findUltimoDe(Long usuarioId);
+
     /** Anula los enlaces pendientes de un usuario: solo vale el último que pidió. */
     void anularPendientes(Long usuarioId, Instant ahora);
 }
