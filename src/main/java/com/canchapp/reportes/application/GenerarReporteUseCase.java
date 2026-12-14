@@ -62,8 +62,8 @@ public class GenerarReporteUseCase {
 
     private static final BigDecimal CERO = BigDecimal.ZERO.setScale(2);
     private static final Set<EstadoReserva> OCUPARON = EnumSet.of(EstadoReserva.PENDIENTE_COMPROBANTE,
-            EstadoReserva.EN_VERIFICACION, EstadoReserva.CONFIRMADA, EstadoReserva.PAGADA, EstadoReserva.COMPLETADA,
-            EstadoReserva.NO_ASISTIO);
+            EstadoReserva.EN_VERIFICACION, EstadoReserva.CONFIRMADA, EstadoReserva.POR_CERRAR, EstadoReserva.PAGADA,
+            EstadoReserva.COMPLETADA, EstadoReserva.NO_ASISTIO);
     private static final Set<EstadoReserva> COBRADAS = EnumSet.of(EstadoReserva.PAGADA, EstadoReserva.COMPLETADA);
 
     public record Reporte(LocalDate desde, LocalDate hasta, Ocupacion ocupacion, List<OcupacionCancha> porCancha,

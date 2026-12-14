@@ -72,8 +72,8 @@ public class ConfiguracionPagos {
     }
 
     @Bean
-    public CobrarEfectivoUseCase cobrarEfectivoUseCase(ReservaRepository reservas) {
-        return new CobrarEfectivoUseCase(reservas);
+    public CobrarEfectivoUseCase cobrarEfectivoUseCase(ReservaRepository reservas, Clock reloj) {
+        return new CobrarEfectivoUseCase(reservas, reloj);
     }
 
     @Bean

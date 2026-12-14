@@ -7,6 +7,7 @@ import com.canchapp.horarios.domain.HorarioRepository;
 import com.canchapp.horarios.domain.TarifaRepository;
 import com.canchapp.notificaciones.domain.Notificador;
 import com.canchapp.reservas.application.AvisarExpiracionUseCase;
+import com.canchapp.reservas.application.CerrarEfectivoVencidoUseCase;
 import com.canchapp.reservas.application.CompletarReservasUseCase;
 import com.canchapp.reservas.application.ConsultarAgendaSemanalUseCase;
 import com.canchapp.reservas.application.ConsultarAgendaUseCase;
@@ -93,6 +94,12 @@ public class ConfiguracionReservas {
     @Bean
     public CompletarReservasUseCase completarReservasUseCase(ReservaRepository reservas, Clock reloj) {
         return new CompletarReservasUseCase(reservas, reloj);
+    }
+
+    @Bean
+    public CerrarEfectivoVencidoUseCase cerrarEfectivoVencidoUseCase(ReservaRepository reservas, Notificador notificador,
+                                                                     CanchaRepository canchas, Clock reloj) {
+        return new CerrarEfectivoVencidoUseCase(reservas, notificador, canchas, reloj);
     }
 
     @Bean

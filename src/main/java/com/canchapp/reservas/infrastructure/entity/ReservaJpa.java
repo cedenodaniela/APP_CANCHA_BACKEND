@@ -21,6 +21,8 @@ public interface ReservaJpa extends JpaRepository<ReservaEntity, Long> {
 
     long countByClienteIdAndMetodoPagoAndEstado(Long clienteId, MetodoPago metodoPago, EstadoReserva estado);
 
+    long countByClienteIdAndMetodoPagoAndEstadoIn(Long clienteId, MetodoPago metodoPago, Collection<EstadoReserva> estados);
+
     List<ReservaEntity> findByClienteIdAndEstadoInOrderByFechaAscInicioMinutosAsc(Long clienteId,
                                                                                   Collection<EstadoReserva> estados);
 

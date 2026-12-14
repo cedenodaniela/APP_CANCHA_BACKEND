@@ -278,7 +278,7 @@ class ReservaConcurrenciaTest {
     }
 
     @Test
-    @DisplayName("dada una reserva en efectivo por pagar, cuando reserva otra en efectivo, entonces no puede; tras una inasistencia queda limitado a transferencia (RN-07, RN-08)")
+    @DisplayName("dada una reserva en efectivo por pagar o por cerrar, cuando reserva otra en efectivo, entonces no puede; tras una inasistencia queda limitado a transferencia (RN-07, RN-08)")
     void efectivo() {
         Long ana = clientes.get(0);
         Reserva primera = reservar.reservar(ana, CANCHA, manana, List.of("16:00"), MetodoPago.EFECTIVO).reserva();
@@ -287,7 +287,16 @@ class ReservaConcurrenciaTest {
         assertThatThrownBy(() -> reservar.reservar(ana, CANCHA, manana, List.of("17:00"), MetodoPago.EFECTIVO))
                 .hasFieldOrPropertyWithValue("codigo", "EFECTIVO_NO_DISPONIBLE");
 
-        cobrarEfectivo.marcarInasistencia(primera.getId());
+        // Termina el horario sin cerrarla: queda POR_CERRAR y sigue contando para RN-07 (DERCAS 0.8).
+        Reserva porCerrar = reservas.guardar(primera.porCerrar(primera.fin()));
+        assertThat(porCerrar.getEstado()).isEqualTo(EstadoReserva.POR_CERRAR);
+        assertThatThrownBy(() -> reservar.reservar(ana, CANCHA, manana, List.of("17:00"), MetodoPago.EFECTIVO))
+                .hasFieldOrPropertyWithValue("codigo", "EFECTIVO_NO_DISPONIBLE");
+
+        // «No asistió» antes de la hora de inicio no se permite; la prueba lo marca ya pasado el partido.
+        assertThatThrownBy(() -> cobrarEfectivo.marcarInasistencia(primera.getId()))
+                .hasFieldOrPropertyWithValue("codigo", "PARTIDO_NO_INICIA");
+        reservas.guardar(porCerrar.marcarInasistencia(primera.fin()));
         // Ya no tiene una por pagar, pero la inasistencia la limita (la política inicial de V3 limita).
         assertThatThrownBy(() -> reservar.reservar(ana, CANCHA, manana, List.of("17:00"), MetodoPago.EFECTIVO))
                 .hasMessage("Por una inasistencia anterior, solo puedes reservar pagando por transferencia.");

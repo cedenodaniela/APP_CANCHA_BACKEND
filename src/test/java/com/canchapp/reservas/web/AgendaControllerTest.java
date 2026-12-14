@@ -52,7 +52,7 @@ class AgendaControllerTest {
         Reserva r = Reserva.reconstituir(9L, 7L, 1L, HOY, 18 * 60, 19 * 60, MetodoPago.EFECTIVO, new BigDecimal("25.00"),
                 EstadoReserva.CONFIRMADA, Instant.now(), null, null);
         when(consultar.ejecutar(HOY)).thenReturn(new Agenda(HOY, List.of(new CanchaDelDia(1L, "Cancha 1", true,
-                List.of(new ReservaDelDia(r, "Ana Mera", "0991234567")), List.of()))));
+                List.of(new ReservaDelDia(r, "Ana Mera", "0991234567", true, false)), List.of()))));
 
         mvc.perform(get("/api/v1/agenda").param("fecha", "2026-11-28")
                         .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMINISTRADOR"))))
@@ -63,7 +63,9 @@ class AgendaControllerTest {
                 .andExpect(jsonPath("$.canchas[0].reservas[0].estado").value("CONFIRMADA"))
                 .andExpect(jsonPath("$.canchas[0].reservas[0].metodoPago").value("EFECTIVO"))
                 .andExpect(jsonPath("$.canchas[0].reservas[0].total").value("25.00"))
-                .andExpect(jsonPath("$.canchas[0].reservas[0].cliente").value("Ana Mera"));
+                .andExpect(jsonPath("$.canchas[0].reservas[0].cliente").value("Ana Mera"))
+                .andExpect(jsonPath("$.canchas[0].reservas[0].cobrable").value(true))
+                .andExpect(jsonPath("$.canchas[0].reservas[0].inasistenciaMarcable").value(false));
     }
 
     @Test
@@ -92,7 +94,7 @@ class AgendaControllerTest {
                 java.util.List.of(com.canchapp.canchas.domain.Cancha.reconstituir(1L, "Cancha 1", "Sintético", 30, 50,
                         null, true, Instant.now(), Instant.now())),
                 java.util.List.of(new com.canchapp.reservas.application.ConsultarAgendaSemanalUseCase.ReservaSemana(
-                        r, "Ana Pérez", "0991234567", false, true)),
+                        r, "Ana Pérez", "0991234567", false, true, false, false)),
                 java.util.List.of()));
 
         mvc.perform(get("/api/v1/agenda/semana").param("fecha", "2026-11-28")
@@ -109,6 +111,8 @@ class AgendaControllerTest {
                 .andExpect(jsonPath("$.reservas[0].estado").value("EN_VERIFICACION"))
                 .andExpect(jsonPath("$.reservas[0].cancelable").value(false))
                 .andExpect(jsonPath("$.reservas[0].tieneComprobante").value(true))
+                .andExpect(jsonPath("$.reservas[0].cobrable").value(false))
+                .andExpect(jsonPath("$.reservas[0].inasistenciaMarcable").value(false))
                 .andExpect(jsonPath("$.reservas[0].cliente").value("Ana Pérez"));
     }
 }

@@ -182,9 +182,10 @@ class ReservaTest {
         }
 
         @Test
-        @DisplayName("7 · CONFIRMADA → NO_ASISTIO al marcar la inasistencia (RN-08)")
+        @DisplayName("7 · CONFIRMADA → NO_ASISTIO al marcar la inasistencia desde la hora de inicio (RN-08)")
         void inasistencia() {
-            Reserva r = nueva(MetodoPago.EFECTIVO).marcarInasistencia();
+            Reserva confirmada = nueva(MetodoPago.EFECTIVO);
+            Reserva r = confirmada.marcarInasistencia(confirmada.inicio());
 
             assertThat(r.getEstado()).isEqualTo(EstadoReserva.NO_ASISTIO);
             assertThat(r.bloqueaHorario()).isFalse();
@@ -280,11 +281,11 @@ class ReservaTest {
     }
 
     @Test
-    @DisplayName("dados todos los estados, cuando se pregunta cuáles ocupan el horario, entonces solo los 4 activos (RN-04)")
+    @DisplayName("dados todos los estados, cuando se pregunta cuáles ocupan el horario, entonces solo los 5 activos (RN-04, DERCAS 0.8)")
     void estadosQueBloquean() {
         assertThat(java.util.Arrays.stream(EstadoReserva.values()).filter(EstadoReserva::bloqueaHorario))
                 .containsExactlyInAnyOrder(EstadoReserva.PENDIENTE_COMPROBANTE, EstadoReserva.EN_VERIFICACION,
-                        EstadoReserva.CONFIRMADA, EstadoReserva.PAGADA);
+                        EstadoReserva.CONFIRMADA, EstadoReserva.POR_CERRAR, EstadoReserva.PAGADA);
     }
 
     @Test
@@ -352,5 +353,79 @@ class ReservaTest {
         assertThatThrownBy(() -> Reserva.nueva(7L, 1L, MANANA, 18 * 60, 19 * 60, MetodoPago.SALDO_FAVOR,
                 new BigDecimal("25.00"), AHORA, MINUTOS_EXPIRACION, new BigDecimal("5")))
                 .hasMessageContaining("no alcanza");
+    }
+
+    @Nested
+    @DisplayName("Efectivo que termina sin cerrarse (RF-10, RF-13, DERCAS 0.8)")
+    class PorCerrar {
+
+        @Test
+        @DisplayName("dada una reserva en efectivo confirmada, cuando termina el horario, entonces queda POR_CERRAR y sigue ocupando el horario")
+        void terminaSinCerrar() {
+            Reserva confirmada = nueva(MetodoPago.EFECTIVO);
+
+            Reserva r = confirmada.porCerrar(confirmada.fin());
+
+            assertThat(r.getEstado()).isEqualTo(EstadoReserva.POR_CERRAR);
+            assertThat(r.bloqueaHorario()).isTrue();
+            assertThat(r.porCerrar(confirmada.fin())).isSameAs(r);
+        }
+
+        @Test
+        @DisplayName("dada una reserva que todavía no termina, cuando se intenta dejar por cerrar, entonces se rechaza")
+        void antesDelFin() {
+            Reserva confirmada = nueva(MetodoPago.EFECTIVO);
+
+            assertThatThrownBy(() -> confirmada.porCerrar(confirmada.fin().minusSeconds(1)))
+                    .isInstanceOf(ReservaInvalidaException.class);
+        }
+
+        @Test
+        @DisplayName("dada una reserva por cerrar, cuando se registra el pago, entonces queda COMPLETADA porque el horario ya pasó")
+        void pagoDirectoACompletada() {
+            Reserva confirmada = nueva(MetodoPago.EFECTIVO);
+
+            assertThat(confirmada.porCerrar(confirmada.fin()).registrarPagoEfectivo().getEstado())
+                    .isEqualTo(EstadoReserva.COMPLETADA);
+        }
+
+        @Test
+        @DisplayName("dada una reserva por cerrar, cuando se marca «No asistió», entonces queda NO_ASISTIO (RN-08)")
+        void inasistenciaPorCerrar() {
+            Reserva confirmada = nueva(MetodoPago.EFECTIVO);
+
+            assertThat(confirmada.porCerrar(confirmada.fin()).marcarInasistencia(confirmada.fin()).getEstado())
+                    .isEqualTo(EstadoReserva.NO_ASISTIO);
+        }
+
+        @Test
+        @DisplayName("dada una reserva en efectivo, cuando todavía no es la hora de inicio, entonces no se marca «No asistió» (RF-10)")
+        void inasistenciaAntesDelInicio() {
+            Reserva confirmada = nueva(MetodoPago.EFECTIVO);
+            Instant unMinutoAntes = confirmada.inicio().minusSeconds(60);
+
+            assertThat(confirmada.sePuedeMarcarInasistencia(unMinutoAntes)).isFalse();
+            assertThat(confirmada.sePuedeMarcarInasistencia(confirmada.inicio())).isTrue();
+            assertThatThrownBy(() -> confirmada.marcarInasistencia(unMinutoAntes))
+                    .isInstanceOf(ReservaInvalidaException.class)
+                    .hasFieldOrPropertyWithValue("codigo", "PARTIDO_NO_INICIA");
+        }
+
+        @Test
+        @DisplayName("dada una reserva pagada o por transferencia, entonces no se puede cobrar en efectivo ni dejar por cerrar")
+        void soloConfirmadas() {
+            Reserva pagada = nueva(MetodoPago.SALDO_FAVOR);
+
+            assertThat(pagada.sePuedeRegistrarPagoEfectivo()).isFalse();
+            assertThat(pagada.sePuedeMarcarInasistencia(pagada.fin())).isFalse();
+            assertThatThrownBy(() -> pagada.porCerrar(pagada.fin())).isInstanceOf(ReservaInvalidaException.class);
+        }
+
+        @Test
+        @DisplayName("RN-07 cuenta CONFIRMADA y POR_CERRAR como efectivo por pagar")
+        void cuentanParaRn07() {
+            assertThat(EstadoReserva.efectivoPorPagar())
+                    .containsExactlyInAnyOrder(EstadoReserva.CONFIRMADA, EstadoReserva.POR_CERRAR);
+        }
     }
 }

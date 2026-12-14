@@ -262,6 +262,47 @@ class ProcesosAutomaticosTest {
         }
     }
 
+    @Nested
+    @DisplayName("5 · Dejar por cerrar el efectivo vencido (DERCAS 0.8)")
+    class PorCerrar {
+
+        private CerrarEfectivoVencidoUseCase cerrar() {
+            return new CerrarEfectivoVencidoUseCase(reservas, avisos, canchas, reloj);
+        }
+
+        private void confirmadaEnEfectivo(long id, LocalDate fecha, String inicio, String fin) {
+            reservas.agregar(Reserva.reconstituir(id, 7L, 1L, fecha, minutos(inicio), minutos(fin), MetodoPago.EFECTIVO,
+                    new BigDecimal("25.00"), EstadoReserva.CONFIRMADA, AHORA.minus(Duration.ofDays(1)), null, null));
+        }
+
+        @Test
+        @DisplayName("dadas reservas en efectivo confirmadas, cuando son las 17:00, entonces deja por cerrar las que terminaron y avisa al administrador")
+        void dejaPorCerrarLasTerminadas() {
+            confirmadaEnEfectivo(1, HOY, "15:00", "17:00");
+            confirmadaEnEfectivo(2, HOY, "16:00", "18:00");
+            confirmadaEnEfectivo(3, HOY.minusDays(1), "20:00", "21:00");
+            pagada(4, HOY, "14:00", "15:00");
+
+            assertThat(cerrar().ejecutar()).isEqualTo(2);
+
+            assertThat(reservas.estado(1)).isEqualTo(EstadoReserva.POR_CERRAR);
+            assertThat(reservas.estado(2)).isEqualTo(EstadoReserva.CONFIRMADA);
+            assertThat(reservas.estado(3)).isEqualTo(EstadoReserva.POR_CERRAR);
+            assertThat(reservas.estado(4)).isEqualTo(EstadoReserva.PAGADA);
+            assertThat(avisos.de(TipoAviso.RESERVA_POR_CERRAR)).containsExactlyInAnyOrder(1L, 3L);
+        }
+
+        @Test
+        @DisplayName("dada una ejecución repetida, cuando corre otra vez, entonces no cambia nada ni vuelve a avisar (idempotente)")
+        void idempotente() {
+            confirmadaEnEfectivo(1, HOY, "15:00", "16:00");
+
+            cerrar().ejecutar();
+            assertThat(cerrar().ejecutar()).isZero();
+            assertThat(avisos.guardados.stream().filter(a -> a.tipo() == TipoAviso.RESERVA_POR_CERRAR)).hasSize(1);
+        }
+    }
+
     // ------------------------------------------------------------ Dobles en memoria
 
     /** Repositorio en memoria: solo lo que usan los procesos automáticos. */

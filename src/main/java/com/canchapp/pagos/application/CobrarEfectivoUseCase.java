@@ -6,6 +6,8 @@ import com.canchapp.reservas.domain.ReservaModificadaException;
 import com.canchapp.reservas.domain.ReservaNoEncontradaException;
 import com.canchapp.reservas.domain.ReservaRepository;
 
+import java.time.Clock;
+
 /**
  * Lo que hace el administrador en el complejo con una reserva en efectivo (RF-10): registrar que el
  * cliente pagó, o que no llegó.
@@ -19,16 +21,18 @@ import com.canchapp.reservas.domain.ReservaRepository;
 public class CobrarEfectivoUseCase {
 
     private final ReservaRepository reservas;
+    private final Clock reloj;
 
-    public CobrarEfectivoUseCase(ReservaRepository reservas) {
+    public CobrarEfectivoUseCase(ReservaRepository reservas, Clock reloj) {
         this.reservas = reservas;
+        this.reloj = reloj;
     }
 
     /**
      * CONFIRMADA → PAGADA: el cliente pagó en el complejo.
      *
      * @throws ReservaNoEncontradaException si no existe
-     * @throws ReservaInvalidaException     {@code TRANSICION_INVALIDA} si no está confirmada en efectivo
+     * @throws ReservaInvalidaException     {@code TRANSICION_INVALIDA} si no está confirmada ni por cerrar
      * @throws ReservaModificadaException   si otra persona la cambió mientras tanto
      */
     public Reserva registrarPago(Long reservaId) {
@@ -36,12 +40,13 @@ public class CobrarEfectivoUseCase {
     }
 
     /**
-     * CONFIRMADA → NO_ASISTIO: el cliente no llegó (RN-08).
+     * CONFIRMADA o POR_CERRAR → NO_ASISTIO: el cliente no llegó (RN-08). Solo desde la hora de inicio:
+     * antes responde 409 {@code PARTIDO_NO_INICIA}.
      *
      * @see #registrarPago
      */
     public Reserva marcarInasistencia(Long reservaId) {
-        return reservas.guardar(buscar(reservaId).marcarInasistencia());
+        return reservas.guardar(buscar(reservaId).marcarInasistencia(reloj.instant()));
     }
 
     private Reserva buscar(Long reservaId) {
