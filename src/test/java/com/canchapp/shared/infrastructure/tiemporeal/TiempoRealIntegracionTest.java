@@ -1,5 +1,8 @@
 package com.canchapp.shared.infrastructure.tiemporeal;
 
+import com.canchapp.horarios.application.CrearBloqueoUseCase;
+import com.canchapp.horarios.application.EliminarBloqueoUseCase;
+import com.canchapp.horarios.domain.Bloqueo;
 import com.canchapp.reservas.application.ReservarCanchaUseCase;
 import com.canchapp.reservas.domain.HorarioOcupadoException;
 import com.canchapp.reservas.domain.Reserva;
@@ -84,6 +87,10 @@ class TiempoRealIntegracionTest {
     @Autowired
     private JdbcTemplate jdbc;
     @Autowired
+    private CrearBloqueoUseCase crearBloqueo;
+    @Autowired
+    private EliminarBloqueoUseCase eliminarBloqueo;
+    @Autowired
     private SimpUserRegistry usuariosConectados;
 
     private WebSocketStompClient stomp;
@@ -146,6 +153,24 @@ class TiempoRealIntegracionTest {
         assertThatThrownBy(() -> reservar.reservar(otroCliente, CANCHA, manana, List.of("20:00", "21:00")))
                 .isInstanceOf(HorarioOcupadoException.class);
         assertThat(deAdmin.poll(1, TimeUnit.SECONDS)).isNull();
+    }
+
+    @Test
+    @DisplayName("dado un bloqueo de todo el complejo, cuando se crea y se quita, entonces la disponibilidad recibe los dos avisos")
+    void avisaAlCambiarBloqueos() throws Exception {
+        StompSession sesion = conectar(token(cliente, "CLIENTE"));
+        BlockingQueue<Map<String, Object>> disponibilidad = suscribir(sesion, DestinosTiempoReal.DISPONIBILIDAD);
+        esperarSuscripciones(1);
+        LocalDate dia = LocalDate.now(ZoneId.of("America/Guayaquil")).plusDays(2);
+
+        Bloqueo bloqueo = crearBloqueo.ejecutar(
+                new CrearBloqueoUseCase.DatosBloqueo(null, dia, "10:00", "12:00", "Mantenimiento"), false);
+        Map<String, Object> alCrear = disponibilidad.poll(ESPERA_S, TimeUnit.SECONDS);
+        eliminarBloqueo.ejecutar(bloqueo.id());
+        Map<String, Object> alQuitar = disponibilidad.poll(ESPERA_S, TimeUnit.SECONDS);
+
+        assertThat(alCrear).containsEntry("fecha", dia.toString()).containsEntry("canchaId", null);
+        assertThat(alQuitar).isEqualTo(alCrear);
     }
 
     @Test
