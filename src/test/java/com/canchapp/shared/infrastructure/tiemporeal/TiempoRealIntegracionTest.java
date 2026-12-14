@@ -90,6 +90,7 @@ class TiempoRealIntegracionTest {
     private final List<StompSession> sesiones = new ArrayList<>();
     private Long cliente;
     private Long otroCliente;
+    private Long administrador;
 
     @BeforeEach
     void preparar() {
@@ -98,6 +99,9 @@ class TiempoRealIntegracionTest {
         jdbc.update("DELETE FROM usuario WHERE email LIKE 'tiemporeal%'");
         cliente = crearCliente("tiemporeal1@canchapp.test");
         otroCliente = crearCliente("tiemporeal2@canchapp.test");
+        administrador = jdbc.queryForObject("INSERT INTO usuario (nombre, apellido, email, password, rol)"
+                + " VALUES ('Admin', 'Prueba', 'tiemporeal-admin@canchapp.test', 'x', 'ADMINISTRADOR') RETURNING id",
+                Long.class);
         stomp = new WebSocketStompClient(new StandardWebSocketClient());
         stomp.setMessageConverter(new MappingJackson2MessageConverter());
     }
@@ -117,7 +121,7 @@ class TiempoRealIntegracionTest {
     @Test
     @DisplayName("dada una reserva nueva, entonces el administrador, el dueño y la disponibilidad reciben el aviso, y otro cliente no")
     void avisaAlCrearReserva() throws Exception {
-        StompSession admin = conectar(token(1L, "ADMINISTRADOR"));
+        StompSession admin = conectar(token(administrador, "ADMINISTRADOR"));
         StompSession dueno = conectar(token(cliente, "CLIENTE"));
         StompSession otro = conectar(token(otroCliente, "CLIENTE"));
         BlockingQueue<Map<String, Object>> deAdmin = suscribir(admin, DestinosTiempoReal.ADMINISTRACION_RESERVAS);

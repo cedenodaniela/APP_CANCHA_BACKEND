@@ -3,6 +3,7 @@ package com.canchapp.shared.infrastructure.seguridad;
 import com.canchapp.shared.web.ErrorRespuesta;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -14,9 +15,13 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2TokenValidator;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
@@ -32,6 +37,7 @@ import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -101,9 +107,23 @@ public class ConfiguracionSeguridad {
         return new NimbusJwtEncoder(new ImmutableSecret<>(clave(propiedades)));
     }
 
-    /** Valida firma HS256 y vencimiento ({@code exp}) de cada token. */
+    /**
+     * Valida firma HS256, vencimiento ({@code exp}) y las revisiones extra que aporten los módulos, como
+     * que la cuenta siga activa (RF-22). Lo usan la API REST y el tiempo real.
+     */
     @Bean
-    public JwtDecoder jwtDecoder(PropiedadesSeguridad propiedades) {
+    public JwtDecoder decodificadorJwt(PropiedadesSeguridad propiedades,
+                                       ObjectProvider<OAuth2TokenValidator<Jwt>> revisiones) {
+        NimbusJwtDecoder decodificador = jwtDecoder(propiedades);
+        List<OAuth2TokenValidator<Jwt>> todas = new ArrayList<>();
+        todas.add(JwtValidators.createDefault());
+        revisiones.orderedStream().forEach(todas::add);
+        decodificador.setJwtValidator(new DelegatingOAuth2TokenValidator<>(todas));
+        return decodificador;
+    }
+
+    /** Solo firma y vencimiento: la base de {@link #decodificadorJwt}. */
+    public NimbusJwtDecoder jwtDecoder(PropiedadesSeguridad propiedades) {
         return NimbusJwtDecoder.withSecretKey(clave(propiedades)).macAlgorithm(MacAlgorithm.HS256).build();
     }
 
