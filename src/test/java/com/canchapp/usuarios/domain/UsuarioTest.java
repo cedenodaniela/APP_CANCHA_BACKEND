@@ -64,4 +64,40 @@ class UsuarioTest {
 
         assertThat(u.puedeIniciarSesion()).isFalse();
     }
+
+    @Test
+    @DisplayName("dado un cliente, cuando edita su perfil, entonces cambian nombre, apellido y teléfono, y el correo y el rol no (RF-24)")
+    void actualizarDatosNoTocaCorreoNiRol() {
+        Usuario u = Usuario.registrarCliente("Ana", "Pérez", "ana@correo.com", "0991111111", "hash", AHORA);
+        Instant despues = AHORA.plusSeconds(60);
+
+        Usuario editado = u.actualizarDatos(" Ana María ", " Pérez Loor ", " 0992222222 ", despues);
+
+        assertThat(editado.getNombre()).isEqualTo("Ana María");
+        assertThat(editado.getApellido()).isEqualTo("Pérez Loor");
+        assertThat(editado.getTelefono()).isEqualTo("0992222222");
+        assertThat(editado.getEmail()).isEqualTo("ana@correo.com");
+        assertThat(editado.getRol()).isEqualTo(Rol.CLIENTE);
+        assertThat(editado.getHashContrasena()).isEqualTo("hash");
+        assertThat(editado.getFechaCreacion()).isEqualTo(AHORA);
+        assertThat(editado.getFechaActualizacion()).isEqualTo(despues);
+    }
+
+    @Test
+    @DisplayName("dado un teléfono vacío, cuando edita su perfil, entonces queda sin teléfono (RF-24)")
+    void telefonoVacioQuedaNulo() {
+        Usuario u = Usuario.registrarCliente("Ana", "Pérez", "ana@correo.com", "0991111111", "hash", AHORA);
+
+        assertThat(u.actualizarDatos("Ana", "Pérez", "  ", AHORA).getTelefono()).isNull();
+    }
+
+    @Test
+    @DisplayName("dado un apellido vacío, cuando edita su perfil, entonces se rechaza como en el registro (RF-24)")
+    void apellidoObligatorioAlEditar() {
+        Usuario u = Usuario.registrarCliente("Ana", "Pérez", "ana@correo.com", null, "hash", AHORA);
+
+        assertThatThrownBy(() -> u.actualizarDatos("Ana", " ", null, AHORA))
+                .isInstanceOf(DatosInvalidosException.class)
+                .hasMessageContaining("apellido");
+    }
 }

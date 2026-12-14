@@ -1,6 +1,20 @@
 {
   "components" : {
     "schemas" : {
+      "ActualizacionPerfil" : {
+        "properties" : {
+          "apellido" : {
+            "type" : "string"
+          },
+          "nombre" : {
+            "type" : "string"
+          },
+          "telefono" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "AdministradorRespuesta" : {
         "properties" : {
           "apellido" : {
@@ -209,6 +223,17 @@
         },
         "type" : "object"
       },
+      "CambioContrasena" : {
+        "properties" : {
+          "actual" : {
+            "type" : "string"
+          },
+          "nueva" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "CancelacionAdministradorRespuesta" : {
         "properties" : {
           "estado" : {
@@ -351,6 +376,21 @@
           },
           "nombre" : {
             "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "ClienteRespuesta" : {
+        "properties" : {
+          "inasistencias" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "pagoEfectivo" : {
+            "$ref" : "#/components/schemas/PagoEfectivoRespuesta"
+          },
+          "saldoFavor" : {
+            "type" : "number"
           }
         },
         "type" : "object"
@@ -913,6 +953,48 @@
           "total" : {
             "format" : "int64",
             "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "PagoEfectivoRespuesta" : {
+        "properties" : {
+          "motivo" : {
+            "type" : "string"
+          },
+          "permitido" : {
+            "type" : "boolean"
+          }
+        },
+        "type" : "object"
+      },
+      "PerfilRespuesta" : {
+        "properties" : {
+          "apellido" : {
+            "type" : "string"
+          },
+          "cliente" : {
+            "$ref" : "#/components/schemas/ClienteRespuesta"
+          },
+          "cuentaCreadaEl" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "nombre" : {
+            "type" : "string"
+          },
+          "rol" : {
+            "type" : "string"
+          },
+          "telefono" : {
+            "type" : "string"
           }
         },
         "type" : "object"
@@ -3025,6 +3107,71 @@
           }
         },
         "tags" : [ "usuario-controller" ]
+      }
+    },
+    "/api/v1/usuarios/me" : {
+      "get" : {
+        "operationId" : "perfil",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PerfilRespuesta"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "perfil-controller" ]
+      },
+      "patch" : {
+        "operationId" : "actualizar_2",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ActualizacionPerfil"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PerfilRespuesta"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "perfil-controller" ]
+      }
+    },
+    "/api/v1/usuarios/me/contrasena" : {
+      "put" : {
+        "operationId" : "cambiarContrasena",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CambioContrasena"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "perfil-controller" ]
       }
     }
   },

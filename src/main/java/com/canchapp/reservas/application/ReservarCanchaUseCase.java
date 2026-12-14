@@ -1,7 +1,6 @@
 package com.canchapp.reservas.application;
 
 import com.canchapp.configuracion.domain.ConfiguracionRepository;
-import com.canchapp.configuracion.domain.PoliticaReserva;
 import com.canchapp.horarios.domain.HoraDelDia;
 import com.canchapp.notificaciones.domain.Notificador;
 import com.canchapp.notificaciones.domain.TipoAviso;
@@ -9,7 +8,6 @@ import com.canchapp.reservas.application.ConsultarDisponibilidadUseCase.BloqueDi
 import com.canchapp.reservas.application.ConsultarDisponibilidadUseCase.CanchaDisponible;
 import com.canchapp.reservas.domain.HorarioOcupadoException;
 import com.canchapp.reservas.domain.MetodoPago;
-import com.canchapp.reservas.domain.ReglaEfectivo;
 import com.canchapp.reservas.domain.Reserva;
 import com.canchapp.reservas.domain.ReservaInvalidaException;
 import com.canchapp.reservas.domain.ReservaRepository;
@@ -23,7 +21,6 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.TreeSet;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -88,6 +85,7 @@ public class ReservarCanchaUseCase {
     private final Notificador notificador;
     private final Transacciones transacciones;
     private final Clock reloj;
+    private final ConsultarPagoEfectivoUseCase pagoEfectivo;
 
     public ReservarCanchaUseCase(ConsultarDisponibilidadUseCase disponibilidad, ReservaRepository reservas,
                                  ConfiguracionRepository configuracion, SaldoDeReservas saldo,
@@ -99,6 +97,7 @@ public class ReservarCanchaUseCase {
         this.notificador = notificador;
         this.transacciones = transacciones;
         this.reloj = reloj;
+        this.pagoEfectivo = new ConsultarPagoEfectivoUseCase(reservas, configuracion);
     }
 
     /**
@@ -160,13 +159,10 @@ public class ReservarCanchaUseCase {
      * Transferencia siempre; efectivo según RN-07 y RN-08. El saldo a favor llega con RF-11.
      */
     List<OpcionPago> metodosPara(Long clienteId) {
-        PoliticaReserva politica = configuracion.obtener().politica();
-        Optional<String> sinEfectivo = ReglaEfectivo.motivoParaNoPermitir(
-                reservas.contarEfectivoPorPagar(clienteId), politica.maxReservasEfectivo(),
-                reservas.contarInasistencias(clienteId), politica.limitarTrasInasistencia());
+        ConsultarPagoEfectivoUseCase.PagoEfectivo efectivo = pagoEfectivo.ejecutar(clienteId);
         return List.of(
                 new OpcionPago(MetodoPago.TRANSFERENCIA, true, null),
-                new OpcionPago(MetodoPago.EFECTIVO, sinEfectivo.isEmpty(), sinEfectivo.orElse(null)));
+                new OpcionPago(MetodoPago.EFECTIVO, efectivo.permitido(), efectivo.motivo()));
     }
 
     /** Reserva por transferencia. @see #reservar(Long, Long, LocalDate, List, MetodoPago) */
