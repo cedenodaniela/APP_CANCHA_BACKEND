@@ -151,8 +151,8 @@ public class ReservaJpaAdapter implements ReservaRepository {
 
     @Override
     public int contarEfectivoPorPagar(Long clienteId) {
-        return Math.toIntExact(reservas.countByClienteIdAndMetodoPagoAndEstado(clienteId, MetodoPago.EFECTIVO,
-                EstadoReserva.CONFIRMADA));
+        return Math.toIntExact(reservas.countByClienteIdAndMetodoPagoAndEstadoIn(clienteId, MetodoPago.EFECTIVO,
+                EstadoReserva.efectivoPorPagar()));
     }
 
     @Override

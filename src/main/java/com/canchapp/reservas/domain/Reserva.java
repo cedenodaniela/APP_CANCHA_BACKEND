@@ -266,16 +266,57 @@ public final class Reserva {
         return con(EstadoReserva.EXPIRADA, null);
     }
 
-    /** CONFIRMADA → PAGADA: el administrador registra el pago en efectivo (RF-10). */
+    /**
+     * El administrador registra el pago en efectivo (RF-10): CONFIRMADA → PAGADA, o POR_CERRAR →
+     * COMPLETADA, porque ese horario ya terminó y no hace falta esperar a la tarea de RF-13.
+     */
     public Reserva registrarPagoEfectivo() {
+        if (estado == EstadoReserva.POR_CERRAR) {
+            return con(EstadoReserva.COMPLETADA, null);
+        }
         exigir(EstadoReserva.CONFIRMADA, "registrar el pago en efectivo de");
         return con(EstadoReserva.PAGADA, null);
     }
 
-    /** CONFIRMADA → NO_ASISTIO: el cliente no llegó a una reserva en efectivo (RN-08). */
-    public Reserva marcarInasistencia() {
-        exigir(EstadoReserva.CONFIRMADA, "marcar la inasistencia de");
+    /**
+     * CONFIRMADA o POR_CERRAR → NO_ASISTIO: el cliente no llegó a una reserva en efectivo (RN-08). Solo
+     * desde la hora de inicio: antes todavía puede llegar (RF-10, DERCAS 0.8).
+     *
+     * @throws ReservaInvalidaException {@code PARTIDO_NO_INICIA} si todavía no es la hora de inicio
+     */
+    public Reserva marcarInasistencia(Instant ahora) {
+        if (estado != EstadoReserva.POR_CERRAR) {
+            exigir(EstadoReserva.CONFIRMADA, "marcar la inasistencia de");
+        }
+        if (ahora.isBefore(inicio())) {
+            throw ReservaInvalidaException.partidoNoInicia();
+        }
         return con(EstadoReserva.NO_ASISTIO, null);
+    }
+
+    /**
+     * CONFIRMADA → POR_CERRAR cuando terminó el horario y nadie registró el pago ni la inasistencia
+     * (DERCAS 0.8). La llama la tarea programada de RF-13; es idempotente si ya está por cerrar.
+     */
+    public Reserva porCerrar(Instant ahora) {
+        if (estado == EstadoReserva.POR_CERRAR) {
+            return this;
+        }
+        exigir(EstadoReserva.CONFIRMADA, "dejar por cerrar");
+        if (ahora.isBefore(fin())) {
+            throw ReservaInvalidaException.datos("La reserva todavía no termina.");
+        }
+        return con(EstadoReserva.POR_CERRAR, null);
+    }
+
+    /** Si el administrador puede registrar ahora el pago en efectivo (RF-10). La UI no lo calcula. */
+    public boolean sePuedeRegistrarPagoEfectivo() {
+        return estado == EstadoReserva.CONFIRMADA || estado == EstadoReserva.POR_CERRAR;
+    }
+
+    /** Si el administrador puede marcar ahora «No asistió» (RF-10, RN-08): desde la hora de inicio. */
+    public boolean sePuedeMarcarInasistencia(Instant ahora) {
+        return sePuedeRegistrarPagoEfectivo() && !ahora.isBefore(inicio());
     }
 
     /**
