@@ -68,6 +68,9 @@ public class ConfiguracionSeguridad {
                         // CANCHAPP_SWAGGER=false (springdoc.api-docs.enabled).
                         .requestMatchers(HttpMethod.GET, "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .requestMatchers("/error").permitAll()
+                        // Saludo del WebSocket (RNF-14): el token se valida en el CONNECT de STOMP, porque
+                        // el navegador no deja poner la cabecera Authorization en el saludo.
+                        .requestMatchers(HttpMethod.GET, "/ws").permitAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(rs -> rs
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(convertidorRoles()))
@@ -117,7 +120,11 @@ public class ConfiguracionSeguridad {
         return fuente;
     }
 
-    private static JwtAuthenticationConverter convertidorRoles() {
+    /**
+     * Convierte el claim {@code rol} del JWT en {@code ROLE_CLIENTE} o {@code ROLE_ADMINISTRADOR}. Lo usan
+     * la API REST y la conexión STOMP del tiempo real (RNF-14).
+     */
+    public static JwtAuthenticationConverter convertidorRoles() {
         JwtGrantedAuthoritiesConverter roles = new JwtGrantedAuthoritiesConverter();
         roles.setAuthoritiesClaimName("rol");
         roles.setAuthorityPrefix("ROLE_");
