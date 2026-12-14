@@ -12,6 +12,8 @@ import com.canchapp.reservas.infrastructure.entity.ReservaEntity;
 import com.canchapp.reservas.infrastructure.entity.ReservaJpa;
 import com.canchapp.shared.infrastructure.ConfiguracionTiempo;
 import com.canchapp.reservas.domain.ReservaModificadaException;
+import com.canchapp.reservas.domain.ReservaCambiada;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.data.domain.PageRequest;
@@ -39,16 +41,21 @@ import java.util.Set;
  * Al actualizar, la columna {@code version} rechaza un cambio hecho sobre una versión vieja de la
  * reserva (por ejemplo, dos administradores revisando el mismo comprobante) con
  * {@link ReservaModificadaException}.
+ * <p>
+ * Cada reserva guardada publica {@link ReservaCambiada}, que los clientes abiertos reciben por
+ * WebSocket cuando la transacción se confirma (RNF-14).
  */
 @Repository
 public class ReservaJpaAdapter implements ReservaRepository {
 
     private final ReservaJpa reservas;
     private final BloqueReservadoJpa bloques;
+    private final ApplicationEventPublisher eventos;
 
-    public ReservaJpaAdapter(ReservaJpa reservas, BloqueReservadoJpa bloques) {
+    public ReservaJpaAdapter(ReservaJpa reservas, BloqueReservadoJpa bloques, ApplicationEventPublisher eventos) {
         this.reservas = reservas;
         this.bloques = bloques;
+        this.eventos = eventos;
     }
 
     @Override
@@ -68,7 +75,10 @@ public class ReservaJpaAdapter implements ReservaRepository {
                 bloques.actualizarActivo(guardada.getId(), reserva.bloqueaHorario());
                 bloques.flush();
             }
-            return aDominio(guardada);
+            Reserva resultado = aDominio(guardada);
+            // Se entrega a los clientes abiertos solo si la transacción termina bien (RNF-14).
+            eventos.publishEvent(ReservaCambiada.de(resultado));
+            return resultado;
         } catch (DataIntegrityViolationException e) {
             // El índice ux_bloque_reservado_activo rechazó un bloque: otra reserva activa lo tiene.
             throw new HorarioOcupadoException();
