@@ -41,11 +41,17 @@ public class AgendaController {
                                         List<BloqueoAgendaRespuesta> bloqueos) {
     }
 
-    /** Una reserva de la agenda, con el cliente y lo que hay que cobrar. */
+    /**
+     * Una reserva de la agenda, con el cliente y lo que hay que cobrar.
+     *
+     * @param cobrable             se puede registrar ahora el pago en efectivo (RF-10)
+     * @param inasistenciaMarcable se puede marcar ahora «No asistió»: ya pasó la hora de inicio (RN-08)
+     */
     public record ReservaAgendaRespuesta(Long id, String inicio, String fin, EstadoReserva estado, MetodoPago metodoPago,
                                          @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal total,
                                          String cliente, String telefono,
-                                         @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal montoAPagar) {
+                                         @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal montoAPagar,
+                                         boolean cobrable, boolean inasistenciaMarcable) {
     }
 
     public record BloqueoAgendaRespuesta(Long id, String inicio, String fin, String motivo) {
@@ -74,13 +80,15 @@ public class AgendaController {
      *
      * @param cancelable       el administrador puede cancelarla ahora (mismo plazo que RF-12)
      * @param tieneComprobante tiene un comprobante de transferencia que se puede abrir (RF-20)
+     * @param cobrable             se puede registrar ahora el pago en efectivo (RF-10)
+     * @param inasistenciaMarcable se puede marcar ahora «No asistió»: ya pasó la hora de inicio (RN-08)
      */
     public record ReservaSemanaRespuesta(Long id, Long canchaId, LocalDate fecha, String inicio, String fin,
                                          EstadoReserva estado, MetodoPago metodoPago,
                                          @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal total,
                                          @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal montoAPagar,
                                          String cliente, String telefono, boolean cancelable,
-                                         boolean tieneComprobante) {
+                                         boolean tieneComprobante, boolean cobrable, boolean inasistenciaMarcable) {
     }
 
     /** {@code canchaId} es {@code null} si el bloqueo es de todo el complejo. */
@@ -123,7 +131,7 @@ public class AgendaController {
         return new ReservaSemanaRespuesta(r.getId(), r.getCanchaId(), r.getFecha(),
                 new HoraDelDia(r.getMinutoInicio()).texto(), new HoraDelDia(r.getMinutoFin()).texto(), r.getEstado(),
                 r.getMetodoPago(), r.getTotal(), r.montoAPagar(), s.cliente(), s.telefono(), s.cancelable(),
-                s.tieneComprobante());
+                s.tieneComprobante(), s.cobrable(), s.inasistenciaMarcable());
     }
 
     /**
@@ -159,7 +167,7 @@ public class AgendaController {
         Reserva r = d.reserva();
         return new ReservaAgendaRespuesta(r.getId(), new HoraDelDia(r.getMinutoInicio()).texto(),
                 new HoraDelDia(r.getMinutoFin()).texto(), r.getEstado(), r.getMetodoPago(), r.getTotal(), d.cliente(),
-                d.telefono(), r.montoAPagar());
+                d.telefono(), r.montoAPagar(), d.cobrable(), d.inasistenciaMarcable());
     }
 
     private static BloqueoAgendaRespuesta aBloqueo(Bloqueo b) {

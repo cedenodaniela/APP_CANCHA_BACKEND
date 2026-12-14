@@ -123,7 +123,7 @@
             "type" : "integer"
           },
           "tipo" : {
-            "enum" : [ "PAGO_APROBADO", "COMPROBANTE_RECHAZADO", "POR_EXPIRAR", "RESERVA_EXPIRADA", "RECORDATORIO_PARTIDO", "SALDO_AGREGADO", "ALERTA_CANCELACION", "NUEVA_RESERVA", "COMPROBANTE_POR_VERIFICAR", "RESERVA_CANCELADA" ],
+            "enum" : [ "PAGO_APROBADO", "COMPROBANTE_RECHAZADO", "POR_EXPIRAR", "RESERVA_EXPIRADA", "RECORDATORIO_PARTIDO", "SALDO_AGREGADO", "ALERTA_CANCELACION", "NUEVA_RESERVA", "COMPROBANTE_POR_VERIFICAR", "RESERVA_CANCELADA", "RESERVA_POR_CERRAR" ],
             "type" : "string"
           },
           "titulo" : {
@@ -237,7 +237,7 @@
       "CancelacionAdministradorRespuesta" : {
         "properties" : {
           "estado" : {
-            "enum" : [ "PENDIENTE_COMPROBANTE", "EN_VERIFICACION", "CONFIRMADA", "PAGADA", "COMPLETADA", "EXPIRADA", "RECHAZADA", "NO_ASISTIO", "CANCELADA" ],
+            "enum" : [ "PENDIENTE_COMPROBANTE", "EN_VERIFICACION", "CONFIRMADA", "POR_CERRAR", "PAGADA", "COMPLETADA", "EXPIRADA", "RECHAZADA", "NO_ASISTIO", "CANCELADA" ],
             "type" : "string"
           },
           "reservaId" : {
@@ -253,7 +253,7 @@
       "CancelacionRespuesta" : {
         "properties" : {
           "estado" : {
-            "enum" : [ "PENDIENTE_COMPROBANTE", "EN_VERIFICACION", "CONFIRMADA", "PAGADA", "COMPLETADA", "EXPIRADA", "RECHAZADA", "NO_ASISTIO", "CANCELADA" ],
+            "enum" : [ "PENDIENTE_COMPROBANTE", "EN_VERIFICACION", "CONFIRMADA", "POR_CERRAR", "PAGADA", "COMPLETADA", "EXPIRADA", "RECHAZADA", "NO_ASISTIO", "CANCELADA" ],
             "type" : "string"
           },
           "reservaId" : {
@@ -432,7 +432,7 @@
             "type" : "string"
           },
           "estadoReserva" : {
-            "enum" : [ "PENDIENTE_COMPROBANTE", "EN_VERIFICACION", "CONFIRMADA", "PAGADA", "COMPLETADA", "EXPIRADA", "RECHAZADA", "NO_ASISTIO", "CANCELADA" ],
+            "enum" : [ "PENDIENTE_COMPROBANTE", "EN_VERIFICACION", "CONFIRMADA", "POR_CERRAR", "PAGADA", "COMPLETADA", "EXPIRADA", "RECHAZADA", "NO_ASISTIO", "CANCELADA" ],
             "type" : "string"
           },
           "fecha" : {
@@ -527,7 +527,7 @@
       "ComprobanteRespuesta" : {
         "properties" : {
           "estado" : {
-            "enum" : [ "PENDIENTE_COMPROBANTE", "EN_VERIFICACION", "CONFIRMADA", "PAGADA", "COMPLETADA", "EXPIRADA", "RECHAZADA", "NO_ASISTIO", "CANCELADA" ],
+            "enum" : [ "PENDIENTE_COMPROBANTE", "EN_VERIFICACION", "CONFIRMADA", "POR_CERRAR", "PAGADA", "COMPLETADA", "EXPIRADA", "RECHAZADA", "NO_ASISTIO", "CANCELADA" ],
             "type" : "string"
           },
           "reservaId" : {
@@ -717,7 +717,7 @@
       "EfectivoRespuesta" : {
         "properties" : {
           "estado" : {
-            "enum" : [ "PENDIENTE_COMPROBANTE", "EN_VERIFICACION", "CONFIRMADA", "PAGADA", "COMPLETADA", "EXPIRADA", "RECHAZADA", "NO_ASISTIO", "CANCELADA" ],
+            "enum" : [ "PENDIENTE_COMPROBANTE", "EN_VERIFICACION", "CONFIRMADA", "POR_CERRAR", "PAGADA", "COMPLETADA", "EXPIRADA", "RECHAZADA", "NO_ASISTIO", "CANCELADA" ],
             "type" : "string"
           },
           "reservaId" : {
@@ -1094,8 +1094,11 @@
           "cliente" : {
             "type" : "string"
           },
+          "cobrable" : {
+            "type" : "boolean"
+          },
           "estado" : {
-            "enum" : [ "PENDIENTE_COMPROBANTE", "EN_VERIFICACION", "CONFIRMADA", "PAGADA", "COMPLETADA", "EXPIRADA", "RECHAZADA", "NO_ASISTIO", "CANCELADA" ],
+            "enum" : [ "PENDIENTE_COMPROBANTE", "EN_VERIFICACION", "CONFIRMADA", "POR_CERRAR", "PAGADA", "COMPLETADA", "EXPIRADA", "RECHAZADA", "NO_ASISTIO", "CANCELADA" ],
             "type" : "string"
           },
           "fin" : {
@@ -1104,6 +1107,9 @@
           "id" : {
             "format" : "int64",
             "type" : "integer"
+          },
+          "inasistenciaMarcable" : {
+            "type" : "boolean"
           },
           "inicio" : {
             "type" : "string"
@@ -1144,7 +1150,7 @@
             "$ref" : "#/components/schemas/DatosBancarios"
           },
           "estado" : {
-            "enum" : [ "PENDIENTE_COMPROBANTE", "EN_VERIFICACION", "CONFIRMADA", "PAGADA", "COMPLETADA", "EXPIRADA", "RECHAZADA", "NO_ASISTIO", "CANCELADA" ],
+            "enum" : [ "PENDIENTE_COMPROBANTE", "EN_VERIFICACION", "CONFIRMADA", "POR_CERRAR", "PAGADA", "COMPLETADA", "EXPIRADA", "RECHAZADA", "NO_ASISTIO", "CANCELADA" ],
             "type" : "string"
           },
           "fecha" : {
@@ -1197,7 +1203,7 @@
             "type" : "integer"
           },
           "estado" : {
-            "enum" : [ "PENDIENTE_COMPROBANTE", "EN_VERIFICACION", "CONFIRMADA", "PAGADA", "COMPLETADA", "EXPIRADA", "RECHAZADA", "NO_ASISTIO", "CANCELADA" ],
+            "enum" : [ "PENDIENTE_COMPROBANTE", "EN_VERIFICACION", "CONFIRMADA", "POR_CERRAR", "PAGADA", "COMPLETADA", "EXPIRADA", "RECHAZADA", "NO_ASISTIO", "CANCELADA" ],
             "type" : "string"
           },
           "fecha" : {
@@ -1246,8 +1252,11 @@
           "cliente" : {
             "type" : "string"
           },
+          "cobrable" : {
+            "type" : "boolean"
+          },
           "estado" : {
-            "enum" : [ "PENDIENTE_COMPROBANTE", "EN_VERIFICACION", "CONFIRMADA", "PAGADA", "COMPLETADA", "EXPIRADA", "RECHAZADA", "NO_ASISTIO", "CANCELADA" ],
+            "enum" : [ "PENDIENTE_COMPROBANTE", "EN_VERIFICACION", "CONFIRMADA", "POR_CERRAR", "PAGADA", "COMPLETADA", "EXPIRADA", "RECHAZADA", "NO_ASISTIO", "CANCELADA" ],
             "type" : "string"
           },
           "fecha" : {
@@ -1260,6 +1269,9 @@
           "id" : {
             "format" : "int64",
             "type" : "integer"
+          },
+          "inasistenciaMarcable" : {
+            "type" : "boolean"
           },
           "inicio" : {
             "type" : "string"
@@ -1605,7 +1617,7 @@
       "VerificacionRespuesta" : {
         "properties" : {
           "estado" : {
-            "enum" : [ "PENDIENTE_COMPROBANTE", "EN_VERIFICACION", "CONFIRMADA", "PAGADA", "COMPLETADA", "EXPIRADA", "RECHAZADA", "NO_ASISTIO", "CANCELADA" ],
+            "enum" : [ "PENDIENTE_COMPROBANTE", "EN_VERIFICACION", "CONFIRMADA", "POR_CERRAR", "PAGADA", "COMPLETADA", "EXPIRADA", "RECHAZADA", "NO_ASISTIO", "CANCELADA" ],
             "type" : "string"
           },
           "reservaId" : {

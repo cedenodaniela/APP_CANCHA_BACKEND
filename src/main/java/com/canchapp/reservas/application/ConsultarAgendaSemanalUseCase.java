@@ -60,9 +60,11 @@ public class ConsultarAgendaSemanalUseCase {
      *
      * @param cancelable      el administrador puede cancelarla ahora (mismo plazo que RF-12)
      * @param tieneComprobante hay un comprobante de transferencia que se puede abrir (RF-20)
+     * @param cobrable             se puede registrar ahora el pago en efectivo (RF-10)
+     * @param inasistenciaMarcable se puede marcar ahora «No asistió»: ya pasó la hora de inicio (RN-08)
      */
     public record ReservaSemana(Reserva reserva, String cliente, String telefono, boolean cancelable,
-                                boolean tieneComprobante) {
+                                boolean tieneComprobante, boolean cobrable, boolean inasistenciaMarcable) {
     }
 
     private final ReservaRepository reservas;
@@ -114,7 +116,8 @@ public class ConsultarAgendaSemanalUseCase {
                             cliente.map(u -> (u.getNombre() + " " + u.getApellido()).trim()).orElse(""),
                             cliente.map(Usuario::getTelefono).orElse(null),
                             r.sePuedeCancelar(ahora, horasPlazo),
-                            r.getMetodoPago() == MetodoPago.TRANSFERENCIA && CON_COMPROBANTE.contains(r.getEstado()));
+                            r.getMetodoPago() == MetodoPago.TRANSFERENCIA && CON_COMPROBANTE.contains(r.getEstado()),
+                            r.sePuedeRegistrarPagoEfectivo(), r.sePuedeMarcarInasistencia(ahora));
                 })
                 .toList();
         List<Bloqueo> bloqueosDeLaSemana = bloqueos.findDesde(desde).stream()
