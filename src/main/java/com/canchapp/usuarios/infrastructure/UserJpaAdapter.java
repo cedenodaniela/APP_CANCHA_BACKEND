@@ -87,7 +87,8 @@ public class UserJpaAdapter implements UsuarioRepository {
     static Usuario aDominio(UserEntity e) {
         return Usuario.reconstituir(e.getId(), e.getNombre(), e.getApellido(), e.getEmail(), e.getTelefono(),
                 e.getPassword(), Rol.valueOf(e.getRol()), e.isActivo(),
-                aInstante(e.getFechaCreacion()), aInstante(e.getFechaActualizacion()));
+                aInstante(e.getFechaCreacion()), aInstante(e.getFechaActualizacion()),
+                aInstante(e.getContrasenaCambiadaEn()));
     }
 
     static UserEntity aEntidad(Usuario u) {
@@ -101,6 +102,7 @@ public class UserJpaAdapter implements UsuarioRepository {
         e.setTelefono(u.getTelefono());
         e.setFechaCreacion(aFechaLocal(u.getFechaCreacion()));
         e.setFechaActualizacion(aFechaLocal(u.getFechaActualizacion()));
+        e.setContrasenaCambiadaEn(aFechaLocal(u.getContrasenaCambiadaEn()));
         e.setActivo(u.isActivo());
         return e;
     }

@@ -100,4 +100,24 @@ class UsuarioTest {
                 .isInstanceOf(DatosInvalidosException.class)
                 .hasMessageContaining("apellido");
     }
+
+    @Test
+    @DisplayName("dada una cuenta que nunca cambió su contraseña, entonces acepta cualquier sesión; al cambiarla, solo las emitidas desde ese segundo (RF-02, RF-24, DERCAS 0.8)")
+    void cambioDeContrasenaCierraSesiones() {
+        Usuario u = Usuario.registrarCliente("Ana", "Pérez", "ana@correo.com", null, "hash", AHORA);
+        assertThat(u.aceptaTokenEmitidoEn(AHORA.minusSeconds(3600))).isTrue();
+
+        Instant cambio = AHORA.plusMillis(1_500);
+        Usuario cambiado = u.cambiarContrasena("hash-nuevo", cambio);
+
+        assertThat(cambiado.getContrasenaCambiadaEn()).isEqualTo(cambio);
+        assertThat(cambiado.aceptaTokenEmitidoEn(AHORA)).isFalse();
+        // El iat del JWT va en segundos: el token emitido justo después del cambio sigue valiendo.
+        assertThat(cambiado.aceptaTokenEmitidoEn(AHORA.plusSeconds(1))).isTrue();
+        // Editar los datos o desactivarla no borra la fecha del cambio.
+        assertThat(cambiado.actualizarDatos("Ana", "Pérez", null, AHORA.plusSeconds(60)).getContrasenaCambiadaEn())
+                .isEqualTo(cambio);
+        assertThat(cambiado.desactivar(AHORA.plusSeconds(60)).reactivar(AHORA.plusSeconds(61)).getContrasenaCambiadaEn())
+                .isEqualTo(cambio);
+    }
 }

@@ -1,6 +1,7 @@
 package com.canchapp.usuarios.domain;
 
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.regex.Pattern;
@@ -31,10 +32,12 @@ public final class Usuario {
     private final boolean activo;
     private final Instant fechaCreacion;
     private final Instant fechaActualizacion;
+    /** Último cambio de contraseña; {@code null} si nunca cambió. Los tokens anteriores dejan de servir (RF-24). */
+    private final Instant contrasenaCambiadaEn;
 
     private Usuario(Long id, String nombre, String apellido, String email, String telefono,
                     String hashContrasena, Rol rol, boolean activo,
-                    Instant fechaCreacion, Instant fechaActualizacion) {
+                    Instant fechaCreacion, Instant fechaActualizacion, Instant contrasenaCambiadaEn) {
         this.id = id;
         this.nombre = nombre;
         this.apellido = apellido;
@@ -45,6 +48,7 @@ public final class Usuario {
         this.activo = activo;
         this.fechaCreacion = fechaCreacion;
         this.fechaActualizacion = fechaActualizacion;
+        this.contrasenaCambiadaEn = contrasenaCambiadaEn;
     }
 
     /**
@@ -57,7 +61,7 @@ public final class Usuario {
                                            String hashContrasena, Instant ahora) {
         return new Usuario(null, requerido(nombre, "nombre"), requerido(apellido, "apellido"),
                 normalizarCorreo(email), vacioComoNulo(telefono),
-                Objects.requireNonNull(hashContrasena, "hashContrasena"), Rol.CLIENTE, true, ahora, ahora);
+                Objects.requireNonNull(hashContrasena, "hashContrasena"), Rol.CLIENTE, true, ahora, ahora, null);
     }
 
     /**
@@ -71,7 +75,7 @@ public final class Usuario {
                                                     String hashContrasena, Instant ahora) {
         return new Usuario(null, requerido(nombre, "nombre"), requerido(apellido, "apellido"),
                 normalizarCorreo(email), null,
-                Objects.requireNonNull(hashContrasena, "hashContrasena"), Rol.ADMINISTRADOR, true, ahora, ahora);
+                Objects.requireNonNull(hashContrasena, "hashContrasena"), Rol.ADMINISTRADOR, true, ahora, ahora, null);
     }
 
     /**
@@ -82,15 +86,26 @@ public final class Usuario {
      */
     public static Usuario invitarAdministrador(String nombre, String apellido, String email, Instant ahora) {
         return new Usuario(null, requerido(nombre, "nombre"), requerido(apellido, "apellido"),
-                normalizarCorreo(email), null, null, Rol.ADMINISTRADOR, true, ahora, ahora);
+                normalizarCorreo(email), null, null, Rol.ADMINISTRADOR, true, ahora, ahora, null);
     }
 
     /** Reconstruye un usuario ya guardado. Solo lo usan los adaptadores de persistencia. */
     public static Usuario reconstituir(Long id, String nombre, String apellido, String email, String telefono,
                                        String hashContrasena, Rol rol, boolean activo,
                                        Instant fechaCreacion, Instant fechaActualizacion) {
+        return reconstituir(id, nombre, apellido, email, telefono, hashContrasena, rol, activo, fechaCreacion,
+                fechaActualizacion, null);
+    }
+
+    /**
+     * Reconstruye un usuario ya guardado, con la fecha de su último cambio de contraseña (RF-24). Solo lo
+     * usan los adaptadores de persistencia.
+     */
+    public static Usuario reconstituir(Long id, String nombre, String apellido, String email, String telefono,
+                                       String hashContrasena, Rol rol, boolean activo,
+                                       Instant fechaCreacion, Instant fechaActualizacion, Instant contrasenaCambiadaEn) {
         return new Usuario(id, nombre, apellido, email, telefono, hashContrasena, rol, activo,
-                fechaCreacion, fechaActualizacion);
+                fechaCreacion, fechaActualizacion, contrasenaCambiadaEn);
     }
 
     /**
@@ -121,13 +136,14 @@ public final class Usuario {
 
     /**
      * Devuelve la misma cuenta con una contraseña nueva (RF-02 y RF-24). El usuario no se modifica:
-     * el dominio no tiene setters.
+     * el dominio no tiene setters. Guarda el momento del cambio: las sesiones abiertas antes dejan de
+     * servir (DERCAS 0.8, {@link #aceptaTokenEmitidoEn}).
      *
      * @param nuevoHash contraseña ya validada con {@link #validarContrasena(String)} y codificada
      */
     public Usuario cambiarContrasena(String nuevoHash, Instant ahora) {
         return new Usuario(id, nombre, apellido, email, telefono,
-                Objects.requireNonNull(nuevoHash, "nuevoHash"), rol, activo, fechaCreacion, ahora);
+                Objects.requireNonNull(nuevoHash, "nuevoHash"), rol, activo, fechaCreacion, ahora, ahora);
     }
 
     /**
@@ -140,17 +156,33 @@ public final class Usuario {
      */
     public Usuario actualizarDatos(String nuevoNombre, String nuevoApellido, String nuevoTelefono, Instant ahora) {
         return new Usuario(id, requerido(nuevoNombre, "nombre"), requerido(nuevoApellido, "apellido"), email,
-                vacioComoNulo(nuevoTelefono), hashContrasena, rol, activo, fechaCreacion, ahora);
+                vacioComoNulo(nuevoTelefono), hashContrasena, rol, activo, fechaCreacion, ahora, contrasenaCambiadaEn);
     }
 
     /** Devuelve la misma cuenta desactivada: ya no puede iniciar sesión (RF-22). */
     public Usuario desactivar(Instant ahora) {
-        return new Usuario(id, nombre, apellido, email, telefono, hashContrasena, rol, false, fechaCreacion, ahora);
+        return new Usuario(id, nombre, apellido, email, telefono, hashContrasena, rol, false, fechaCreacion, ahora,
+                contrasenaCambiadaEn);
     }
 
     /** Devuelve la misma cuenta activa otra vez, con la contraseña que ya tenía (RF-22). */
     public Usuario reactivar(Instant ahora) {
-        return new Usuario(id, nombre, apellido, email, telefono, hashContrasena, rol, true, fechaCreacion, ahora);
+        return new Usuario(id, nombre, apellido, email, telefono, hashContrasena, rol, true, fechaCreacion, ahora,
+                contrasenaCambiadaEn);
+    }
+
+    /**
+     * Si una sesión iniciada en {@code emitidoEn} sigue valiendo: no, si la contraseña cambió después
+     * (RF-24, DERCAS 0.8). El JWT guarda el instante de emisión en segundos, así que se compara al
+     * segundo: el token nuevo que se entrega al cambiarla siempre pasa.
+     *
+     * @param emitidoEn el {@code iat} del token; {@code null} se rechaza si la contraseña ya cambió
+     */
+    public boolean aceptaTokenEmitidoEn(Instant emitidoEn) {
+        if (contrasenaCambiadaEn == null) {
+            return true;
+        }
+        return emitidoEn != null && !emitidoEn.isBefore(contrasenaCambiadaEn.truncatedTo(ChronoUnit.SECONDS));
     }
 
     /** {@code true} si la cuenta todavía no creó su contraseña con el enlace de invitación. */
@@ -195,4 +227,5 @@ public final class Usuario {
     public boolean isActivo() { return activo; }
     public Instant getFechaCreacion() { return fechaCreacion; }
     public Instant getFechaActualizacion() { return fechaActualizacion; }
+    public Instant getContrasenaCambiadaEn() { return contrasenaCambiadaEn; }
 }

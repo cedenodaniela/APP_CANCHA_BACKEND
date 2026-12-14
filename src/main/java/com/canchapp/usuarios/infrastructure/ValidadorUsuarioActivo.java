@@ -16,6 +16,9 @@ import org.springframework.stereotype.Component;
  * del tiempo real se consulta si la cuenta sigue activa. Si no, el backend responde 401 y el panel o
  * la app cierran la sesión.
  * <p>
+ * También rechaza los tokens emitidos antes del último cambio de contraseña: cambiarla o restablecerla
+ * cierra las sesiones de los otros dispositivos (RF-24, DERCAS 0.8).
+ * <p>
  * Es una consulta por clave primaria por solicitud, aceptable para el volumen de un solo complejo.
  */
 @Component
@@ -23,6 +26,8 @@ public class ValidadorUsuarioActivo implements OAuth2TokenValidator<Jwt> {
 
     static final OAuth2Error CUENTA_INACTIVA =
             new OAuth2Error("invalid_token", "La cuenta del token no existe o fue desactivada.", null);
+    static final OAuth2Error CONTRASENA_CAMBIADA =
+            new OAuth2Error("invalid_token", "La contraseña cambió después de iniciar esta sesión.", null);
 
     private final UsuarioRepository usuarios;
 
@@ -38,7 +43,12 @@ public class ValidadorUsuarioActivo implements OAuth2TokenValidator<Jwt> {
         } catch (NumberFormatException | NullPointerException e) {
             return OAuth2TokenValidatorResult.failure(CUENTA_INACTIVA);
         }
-        boolean activa = usuarios.findById(id).map(Usuario::isActivo).orElse(false);
-        return activa ? OAuth2TokenValidatorResult.success() : OAuth2TokenValidatorResult.failure(CUENTA_INACTIVA);
+        Usuario usuario = usuarios.findById(id).filter(Usuario::isActivo).orElse(null);
+        if (usuario == null) {
+            return OAuth2TokenValidatorResult.failure(CUENTA_INACTIVA);
+        }
+        return usuario.aceptaTokenEmitidoEn(token.getIssuedAt())
+                ? OAuth2TokenValidatorResult.success()
+                : OAuth2TokenValidatorResult.failure(CONTRASENA_CAMBIADA);
     }
 }

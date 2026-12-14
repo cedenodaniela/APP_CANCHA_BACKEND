@@ -8,6 +8,7 @@ import com.canchapp.usuarios.domain.CodificadorContrasena;
 import com.canchapp.usuarios.domain.ContrasenaActualIncorrectaException;
 import com.canchapp.usuarios.domain.CuentaNoDisponibleException;
 import com.canchapp.usuarios.domain.DatosInvalidosException;
+import com.canchapp.usuarios.domain.EmisorToken;
 import com.canchapp.usuarios.domain.Rol;
 import com.canchapp.usuarios.domain.Usuario;
 import com.canchapp.usuarios.domain.UsuarioRepository;
@@ -106,10 +107,14 @@ class PerfilUseCasesTest {
     class Contrasena {
 
         private CambiarContrasenaUseCase caso;
+        private EmisorToken emisor;
 
         @BeforeEach
         void preparar() {
-            caso = new CambiarContrasenaUseCase(usuarios, codificador, reloj);
+            emisor = mock(EmisorToken.class);
+            when(emisor.emitir(any())).thenReturn(new EmisorToken.TokenEmitido("token-nuevo", AHORA.plusSeconds(3600)));
+            when(usuarios.save(any())).thenAnswer(inv -> inv.getArgument(0));
+            caso = new CambiarContrasenaUseCase(usuarios, codificador, emisor, reloj);
             existe(true);
         }
 
@@ -119,11 +124,26 @@ class PerfilUseCasesTest {
             when(codificador.coincide("actual-123", "hash-actual")).thenReturn(true);
             when(codificador.codificar("nueva-1234")).thenReturn("hash-nuevo");
 
-            caso.ejecutar(7L, "actual-123", "nueva-1234");
+            IniciarSesionUseCase.Sesion sesion = caso.ejecutar(7L, "actual-123", "nueva-1234");
 
             ArgumentCaptor<Usuario> guardado = ArgumentCaptor.forClass(Usuario.class);
             verify(usuarios).save(guardado.capture());
             assertThat(guardado.getValue().getHashContrasena()).isEqualTo("hash-nuevo");
+            assertThat(guardado.getValue().getContrasenaCambiadaEn()).isEqualTo(AHORA);
+            assertThat(sesion.token().valor()).isEqualTo("token-nuevo");
+        }
+
+        @Test
+        @DisplayName("dado un cambio de contraseña, entonces las sesiones abiertas antes dejan de valer y la nueva sí (DERCAS 0.8)")
+        void cierraLasOtrasSesiones() {
+            when(codificador.coincide("actual-123", "hash-actual")).thenReturn(true);
+            when(codificador.codificar("nueva-1234")).thenReturn("hash-nuevo");
+
+            Usuario cambiado = caso.ejecutar(7L, "actual-123", "nueva-1234").usuario();
+
+            assertThat(cambiado.aceptaTokenEmitidoEn(AHORA.minusSeconds(1))).isFalse();
+            assertThat(cambiado.aceptaTokenEmitidoEn(AHORA)).isTrue();
+            assertThat(cambiado.aceptaTokenEmitidoEn(null)).isFalse();
         }
 
         @Test

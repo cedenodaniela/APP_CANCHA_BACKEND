@@ -65,6 +65,9 @@ public class UserEntity {
     @Column(name = "fecha_actualizacion", nullable = false)
     private LocalDateTime fechaActualizacion;
 
+    @Column(name = "contrasena_cambiada_en")
+    private LocalDateTime contrasenaCambiadaEn;
+
     @Column(name = "activo", nullable = false)
     private boolean activo = true;
 
@@ -105,6 +108,8 @@ public class UserEntity {
     public LocalDateTime getFechaActualizacion() { return fechaActualizacion; }
 
     public void setFechaActualizacion(LocalDateTime fechaActualizacion) { this.fechaActualizacion = fechaActualizacion; }
+    public LocalDateTime getContrasenaCambiadaEn() { return contrasenaCambiadaEn; }
+    public void setContrasenaCambiadaEn(LocalDateTime contrasenaCambiadaEn) { this.contrasenaCambiadaEn = contrasenaCambiadaEn; }
 
     public boolean isActivo() { return activo; }
 

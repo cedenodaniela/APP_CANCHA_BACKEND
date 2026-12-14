@@ -145,12 +145,21 @@ class PerfilControllerTest {
     }
 
     @Test
-    @DisplayName("dada la contraseña actual correcta, cuando la cambia, entonces entra con la nueva y no con la anterior")
+    @DisplayName("dada la contraseña actual correcta, cuando la cambia, entonces entra con la nueva y no con la anterior, y las otras sesiones se cierran (DERCAS 0.8)")
     void cambiaLaContrasena() throws Exception {
-        mvc.perform(put(RUTA + "/contrasena").header("Authorization", cliente).contentType(MediaType.APPLICATION_JSON)
+        String respuesta = mvc.perform(put(RUTA + "/contrasena").header("Authorization", cliente)
+                        .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"actual\":\"actual-123\",\"nueva\":\"nueva-1234\"}"))
-                .andExpect(status().isNoContent());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.token").isNotEmpty())
+                .andExpect(jsonPath("$.expiraEn").isNotEmpty())
+                .andExpect(jsonPath("$.usuario.rol").value("CLIENTE"))
+                .andReturn().getResponse().getContentAsString();
+        String nuevo = "Bearer " + com.jayway.jsonpath.JsonPath.read(respuesta, "$.token");
 
+        // La sesión con la que se cambió (y cualquier otra anterior) ya no vale; la del token nuevo sí.
+        mvc.perform(get(RUTA).header("Authorization", cliente)).andExpect(status().isUnauthorized());
+        mvc.perform(get(RUTA).header("Authorization", nuevo)).andExpect(status().isOk());
         login("nueva-1234").andExpect(status().isOk());
         login("actual-123").andExpect(status().isUnauthorized());
     }
@@ -165,7 +174,8 @@ class PerfilControllerTest {
                 .subject(String.valueOf(id))
                 .claim("rol", rol)
                 .claim("nombre", "Prueba")
-                .issuedAt(Instant.now())
+                // Emitido unos segundos antes, como una sesión abierta de verdad: el cambio de contraseña la cierra.
+                .issuedAt(Instant.now().minusSeconds(5))
                 .expiresAt(Instant.now().plusSeconds(3600))
                 .build();
         return emisor.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims))
