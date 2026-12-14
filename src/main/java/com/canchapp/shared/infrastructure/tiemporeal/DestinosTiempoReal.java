@@ -5,7 +5,8 @@ package com.canchapp.shared.infrastructure.tiemporeal;
  * hay que cambiarlo también en los dos clientes.
  * <ul>
  *   <li>{@link #DISPONIBILIDAD}: cualquier usuario con sesión. Solo dice qué cancha y qué día cambiaron,
- *       sin datos del cliente, para que la grilla de horarios se recargue.</li>
+ *       sin datos del cliente, para que la grilla de horarios se recargue. Lo producen las reservas y los
+ *       bloqueos; un bloqueo de todo el complejo llega con {@code canchaId} en {@code null}.</li>
  *   <li>{@link #ADMINISTRACION_RESERVAS}: solo administradores. Una reserva se creó o cambió de estado
  *       (también al subir, aprobar o rechazar su comprobante).</li>
  *   <li>{@link #RESERVAS_PROPIAS}: cada cliente recibe solo los cambios de sus propias reservas. El
