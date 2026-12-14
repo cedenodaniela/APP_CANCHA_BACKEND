@@ -11,6 +11,7 @@ import com.canchapp.reservas.application.CompletarReservasUseCase;
 import com.canchapp.reservas.application.ConsultarAgendaSemanalUseCase;
 import com.canchapp.reservas.application.ConsultarAgendaUseCase;
 import com.canchapp.reservas.application.ConsultarDisponibilidadUseCase;
+import com.canchapp.reservas.application.ConsultarPagoEfectivoUseCase;
 import com.canchapp.reservas.application.ExpirarReservasUseCase;
 import com.canchapp.reservas.application.RecordarPartidoUseCase;
 import com.canchapp.reservas.application.ConsultarReservasUseCase;
@@ -52,6 +53,12 @@ public class ConfiguracionReservas {
                                                        Clock reloj) {
         return new ReservarCanchaUseCase(disponibilidad, reservas, configuracion, saldo, notificador, transacciones,
                 reloj);
+    }
+
+    @Bean
+    public ConsultarPagoEfectivoUseCase consultarPagoEfectivoUseCase(ReservaRepository reservas,
+                                                                     ConfiguracionRepository configuracion) {
+        return new ConsultarPagoEfectivoUseCase(reservas, configuracion);
     }
 
     @Bean
