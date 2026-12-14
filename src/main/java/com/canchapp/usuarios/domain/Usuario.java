@@ -120,7 +120,7 @@ public final class Usuario {
     }
 
     /**
-     * Devuelve la misma cuenta con una contraseña nueva (RF-02). El usuario no se modifica:
+     * Devuelve la misma cuenta con una contraseña nueva (RF-02 y RF-24). El usuario no se modifica:
      * el dominio no tiene setters.
      *
      * @param nuevoHash contraseña ya validada con {@link #validarContrasena(String)} y codificada
@@ -128,6 +128,19 @@ public final class Usuario {
     public Usuario cambiarContrasena(String nuevoHash, Instant ahora) {
         return new Usuario(id, nombre, apellido, email, telefono,
                 Objects.requireNonNull(nuevoHash, "nuevoHash"), rol, activo, fechaCreacion, ahora);
+    }
+
+    /**
+     * Devuelve la misma cuenta con nombre, apellido y teléfono nuevos (RF-24, «Mi perfil»).
+     * <p>
+     * Valida igual que el registro: nombre y apellido obligatorios, teléfono opcional. El correo y el
+     * rol no cambian: el correo es el usuario para iniciar sesión y el destino de RF-02.
+     *
+     * @throws DatosInvalidosException si falta el nombre o el apellido
+     */
+    public Usuario actualizarDatos(String nuevoNombre, String nuevoApellido, String nuevoTelefono, Instant ahora) {
+        return new Usuario(id, requerido(nuevoNombre, "nombre"), requerido(nuevoApellido, "apellido"), email,
+                vacioComoNulo(nuevoTelefono), hashContrasena, rol, activo, fechaCreacion, ahora);
     }
 
     /** Devuelve la misma cuenta desactivada: ya no puede iniciar sesión (RF-22). */
