@@ -5,7 +5,8 @@ package com.canchapp.notificaciones.domain;
  * <p>
  * Al cliente: reserva confirmada ({@link #PAGO_APROBADO}), comprobante rechazado, reserva por expirar y
  * expirada, recordatorio del partido y saldo agregado. Al administrador: nueva reserva, comprobante por
- * verificar, cancelación y alerta de «cliente quiere cancelar una reserva en verificación».
+ * verificar, cancelación, alerta de «cliente quiere cancelar una reserva en verificación» y reserva en
+ * efectivo por cerrar.
  */
 public enum TipoAviso {
     /** El administrador aprobó el comprobante: la reserva quedó PAGADA (RF-09). */
@@ -30,5 +31,10 @@ public enum TipoAviso {
     /** Para el administrador: un cliente subió un comprobante y espera la verificación (RF-09). */
     COMPROBANTE_POR_VERIFICAR,
     /** Para el administrador: un cliente canceló una reserva y el horario quedó libre (RF-12). */
-    RESERVA_CANCELADA
+    RESERVA_CANCELADA,
+    /**
+     * Para el administrador: terminó una reserva en efectivo sin pago ni inasistencia registrados y quedó
+     * «Por cerrar» (RF-10, RF-13, DERCAS 0.8).
+     */
+    RESERVA_POR_CERRAR
 }
