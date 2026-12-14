@@ -79,8 +79,9 @@ public class ConfiguracionUsuarios {
 
     @Bean
     public CambiarContrasenaUseCase cambiarContrasenaUseCase(UsuarioRepository usuarios,
-                                                             CodificadorContrasena codificador, Clock reloj) {
-        return new CambiarContrasenaUseCase(usuarios, codificador, reloj);
+                                                             CodificadorContrasena codificador, EmisorToken emisor,
+                                                             Clock reloj) {
+        return new CambiarContrasenaUseCase(usuarios, codificador, emisor, reloj);
     }
 
     @Bean

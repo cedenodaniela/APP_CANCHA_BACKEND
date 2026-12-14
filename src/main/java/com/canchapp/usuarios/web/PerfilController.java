@@ -8,9 +8,11 @@ import com.canchapp.usuarios.application.CambiarContrasenaUseCase;
 import com.canchapp.usuarios.application.ConsultarPerfilUseCase;
 import com.canchapp.usuarios.application.ConsultarPerfilUseCase.DatosCliente;
 import com.canchapp.usuarios.application.ConsultarPerfilUseCase.Perfil;
+import com.canchapp.usuarios.application.IniciarSesionUseCase.Sesion;
 import com.canchapp.usuarios.domain.Usuario;
+import com.canchapp.usuarios.web.AuthController.LoginRespuesta;
+import com.canchapp.usuarios.web.AuthController.UsuarioSesion;
 import com.fasterxml.jackson.annotation.JsonFormat;
-import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -103,13 +105,20 @@ public class PerfilController {
     }
 
     /**
-     * @return 204; 400 {@code CONTRASENA_ACTUAL_INCORRECTA} si la actual no coincide, o
-     *         {@code DATOS_INVALIDOS} si la nueva tiene menos de 8 caracteres
+     * Cambia la contraseña y cierra las sesiones de los otros dispositivos (DERCAS 0.8): el token con el
+     * que se llamó también deja de servir, así que se responde uno nuevo, con el mismo cuerpo que el
+     * inicio de sesión, para que quien la cambió siga dentro.
+     *
+     * @return 200 con el token nuevo; 400 {@code CONTRASENA_ACTUAL_INCORRECTA} si la actual no coincide, o
+     *         {@code DATOS_INVALIDOS} si la nueva tiene menos de 8 caracteres; 401 si la cuenta fue
+     *         desactivada
      */
     @PutMapping("/contrasena")
-    public ResponseEntity<Void> cambiarContrasena(@RequestBody CambioContrasena cuerpo, Authentication sesion) {
-        cambiarContrasena.ejecutar(usuario(sesion), cuerpo.actual(), cuerpo.nueva());
-        return ResponseEntity.noContent().build();
+    public LoginRespuesta cambiarContrasena(@RequestBody CambioContrasena cuerpo, Authentication sesion) {
+        Sesion nueva = cambiarContrasena.ejecutar(usuario(sesion), cuerpo.actual(), cuerpo.nueva());
+        Usuario u = nueva.usuario();
+        return new LoginRespuesta(nueva.token().valor(), nueva.token().expiraEn(),
+                new UsuarioSesion(u.getId(), u.getNombre(), u.getRol().name()));
     }
 
     private static Long usuario(Authentication sesion) {

@@ -3180,6 +3180,13 @@
         },
         "responses" : {
           "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LoginRespuesta"
+                }
+              }
+            },
             "description" : "OK"
           }
         },
