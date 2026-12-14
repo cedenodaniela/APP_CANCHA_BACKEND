@@ -1,5 +1,7 @@
 package com.canchapp.usuarios.infrastructure;
 
+import com.canchapp.usuarios.application.ActualizarPerfilUseCase;
+import com.canchapp.usuarios.application.CambiarContrasenaUseCase;
 import com.canchapp.usuarios.application.CambiarEstadoAdministradorUseCase;
 import com.canchapp.usuarios.application.IniciarSesionUseCase;
 import com.canchapp.usuarios.application.InvitarAdministradorUseCase;
@@ -59,6 +61,17 @@ public class ConfiguracionUsuarios {
                                                                      CodificadorContrasena codificador,
                                                                      Clock reloj) {
         return new RestablecerContrasenaUseCase(usuarios, tokens, codificador, reloj);
+    }
+
+    @Bean
+    public ActualizarPerfilUseCase actualizarPerfilUseCase(UsuarioRepository usuarios, Clock reloj) {
+        return new ActualizarPerfilUseCase(usuarios, reloj);
+    }
+
+    @Bean
+    public CambiarContrasenaUseCase cambiarContrasenaUseCase(UsuarioRepository usuarios,
+                                                             CodificadorContrasena codificador, Clock reloj) {
+        return new CambiarContrasenaUseCase(usuarios, codificador, reloj);
     }
 
     @Bean
