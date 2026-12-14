@@ -1,6 +1,9 @@
 package com.canchapp.usuarios.infrastructure;
 
+import com.canchapp.pagos.application.ConsultarSaldoUseCase;
+import com.canchapp.reservas.application.ConsultarPagoEfectivoUseCase;
 import com.canchapp.usuarios.application.ActualizarPerfilUseCase;
+import com.canchapp.usuarios.application.ConsultarPerfilUseCase;
 import com.canchapp.usuarios.application.CambiarContrasenaUseCase;
 import com.canchapp.usuarios.application.CambiarEstadoAdministradorUseCase;
 import com.canchapp.usuarios.application.IniciarSesionUseCase;
@@ -61,6 +64,12 @@ public class ConfiguracionUsuarios {
                                                                      CodificadorContrasena codificador,
                                                                      Clock reloj) {
         return new RestablecerContrasenaUseCase(usuarios, tokens, codificador, reloj);
+    }
+
+    @Bean
+    public ConsultarPerfilUseCase consultarPerfilUseCase(UsuarioRepository usuarios, ConsultarSaldoUseCase saldo,
+                                                         ConsultarPagoEfectivoUseCase pagoEfectivo) {
+        return new ConsultarPerfilUseCase(usuarios, saldo, pagoEfectivo);
     }
 
     @Bean
