@@ -1,0 +1,111 @@
+# Blueprint de Render del ambiente de pruebas de CanchApp (DERCAS §6.4). Guía: DESPLIEGUE.md.
+#
+# Crea la base de datos, el backend y el panel web. Las variables con «sync: false» son secretos o
+# direcciones que se completan en el panel de Render al crear el Blueprint: nunca se escriben aquí.
+# Los planes y la región se pueden cambiar en Render; revisa los precios vigentes antes de crearlo.
+
+databases:
+  - name: canchapp-db
+    databaseName: canchapp
+    user: canchapp
+    # El plan gratis de PostgreSQL vence a los 30 días: para un ambiente que dure, uno de pago.
+    plan: basic-256mb
+    region: virginia
+    postgresMajorVersion: "15"
+
+services:
+  - type: web
+    name: canchapp-api
+    runtime: docker
+    repo: https://github.com/cedenodaniela/APP_CANCHA_BACKEND
+    # Según PLANIFICACION §12.3 el ambiente de pruebas sigue a «calidad»; mientras no exista, «desarrollo».
+    branch: desarrollo
+    dockerfilePath: ./Dockerfile
+    # De pago: el plan gratis se duerme sin tráfico y detiene los procesos de cada minuto (RN-05, RF-13)
+    # y no permite enviar correos por SMTP.
+    plan: starter
+    region: virginia
+    healthCheckPath: /salud
+    envVars:
+      - key: CANCHAPP_DB_HOST
+        fromDatabase: { name: canchapp-db, property: host }
+      - key: CANCHAPP_DB_PUERTO
+        fromDatabase: { name: canchapp-db, property: port }
+      - key: CANCHAPP_DB_NOMBRE
+        fromDatabase: { name: canchapp-db, property: database }
+      - key: CANCHAPP_DB_USUARIO
+        fromDatabase: { name: canchapp-db, property: user }
+      - key: CANCHAPP_DB_CONTRASENA
+        fromDatabase: { name: canchapp-db, property: password }
+      # Clave del JWT: Render genera una al azar y no se ve en ningún archivo.
+      - key: CANCHAPP_JWT_SECRETO
+        generateValue: true
+      # Dirección del panel, por ejemplo https://canchapp-panel.onrender.com
+      - key: CANCHAPP_CORS_ORIGENES
+        sync: false
+      - key: CANCHAPP_URL_PANEL
+        sync: false
+      - key: CANCHAPP_URL_INVITACION
+        sync: false
+      # Dirección de este backend + /recuperar-contrasena
+      - key: CANCHAPP_URL_RECUPERACION
+        sync: false
+      - key: CANCHAPP_ADMIN_NOMBRE
+        value: Administrador
+      - key: CANCHAPP_ADMIN_APELLIDO
+        value: Complejo
+      - key: CANCHAPP_ADMIN_EMAIL
+        sync: false
+      - key: CANCHAPP_ADMIN_CONTRASENA
+        sync: false
+      # Correo con un servicio de envío (por ejemplo Brevo: smtp-relay.brevo.com, 587, STARTTLS)
+      - key: CANCHAPP_SMTP_HOST
+        sync: false
+      - key: CANCHAPP_SMTP_PUERTO
+        value: "587"
+      - key: CANCHAPP_SMTP_AUTH
+        value: "true"
+      - key: CANCHAPP_SMTP_TLS
+        value: "true"
+      - key: CANCHAPP_SMTP_USUARIO
+        sync: false
+      - key: CANCHAPP_SMTP_CONTRASENA
+        sync: false
+      # Remitente verificado en el servicio de envío, por ejemplo: CanchApp <avisos@tu-correo.com>
+      - key: CANCHAPP_CORREO_REMITENTE
+        sync: false
+      # Cuenta de servicio de Firebase: se sube como «Secret File» con el nombre firebase.json.
+      - key: CANCHAPP_FIREBASE_CREDENCIALES
+        value: /etc/secrets/firebase.json
+      - key: CANCHAPP_FIREBASE_BUCKET
+        sync: false
+      - key: CANCHAPP_FIREBASE_WEB_API_KEY
+        sync: false
+      - key: CANCHAPP_FIREBASE_WEB_PROJECT_ID
+        sync: false
+      - key: CANCHAPP_FIREBASE_WEB_SENDER_ID
+        sync: false
+      - key: CANCHAPP_FIREBASE_WEB_APP_ID
+        sync: false
+      - key: CANCHAPP_FIREBASE_WEB_VAPID
+        sync: false
+      - key: CANCHAPP_TAREAS
+        value: "true"
+      # Swagger UI en /swagger-ui.html para probar la API; en producción, "false".
+      - key: CANCHAPP_SWAGGER
+        value: "true"
+
+  - type: web
+    name: canchapp-panel
+    runtime: docker
+    repo: https://github.com/cedenodaniela/APP_CANCHA_WEB
+    branch: desarrollo
+    dockerfilePath: ./Dockerfile
+    # El panel solo sirve archivos y reenvía la API: el plan gratis alcanza, aunque la primera visita
+    # después de un rato sin uso tarda unos segundos en despertar.
+    plan: free
+    region: virginia
+    envVars:
+      # Dirección pública del backend, por ejemplo https://canchapp-api.onrender.com
+      - key: CANCHAPP_API_ORIGEN
+        sync: false
