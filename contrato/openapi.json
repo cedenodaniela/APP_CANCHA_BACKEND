@@ -537,6 +537,29 @@
         },
         "type" : "object"
       },
+      "ConfiguracionPushWeb" : {
+        "properties" : {
+          "activa" : {
+            "type" : "boolean"
+          },
+          "apiKey" : {
+            "type" : "string"
+          },
+          "appId" : {
+            "type" : "string"
+          },
+          "messagingSenderId" : {
+            "type" : "string"
+          },
+          "projectId" : {
+            "type" : "string"
+          },
+          "vapidKey" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "ConfiguracionRespuesta" : {
         "properties" : {
           "actualizadaEn" : {
@@ -1986,6 +2009,24 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/NoLeidosRespuesta"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "aviso-controller" ]
+      }
+    },
+    "/api/v1/avisos/push-web" : {
+      "get" : {
+        "operationId" : "pushWeb",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ConfiguracionPushWeb"
                 }
               }
             },

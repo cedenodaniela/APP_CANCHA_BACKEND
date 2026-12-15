@@ -37,11 +37,18 @@ public class EnviadorPushFcm implements EnviadorPush {
     private final GoogleCredentials credenciales;
     private final RestClient http;
     private final String url;
+    private final String urlPanel;
 
-    public EnviadorPushFcm(GoogleCredentials credenciales, String proyectoId, RestClient.Builder http) {
+    /**
+     * @param urlPanel dirección HTTPS del panel web: al tocar la notificación del navegador se abre su
+     *                 bandeja de avisos. Vacía, el navegador abre el panel que la registró.
+     */
+    public EnviadorPushFcm(GoogleCredentials credenciales, String proyectoId, String urlPanel,
+                           RestClient.Builder http) {
         this.credenciales = credenciales.createScoped(List.of(ALCANCE));
         this.http = http.build();
         this.url = "https://fcm.googleapis.com/v1/projects/" + proyectoId + "/messages:send";
+        this.urlPanel = urlPanel;
     }
 
     @Override
@@ -53,7 +60,7 @@ public class EnviadorPushFcm implements EnviadorPush {
                 http.post().uri(url)
                         .header("Authorization", "Bearer " + acceso)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .body(Map.of("message", mensajeDe(token, aviso)))
+                        .body(Map.of("message", mensajeDe(token, aviso, urlPanel)))
                         .retrieve()
                         .toBodilessEntity();
             } catch (RestClientResponseException e) {
@@ -75,16 +82,32 @@ public class EnviadorPushFcm implements EnviadorPush {
     }
 
     public static Map<String, Object> mensajeDe(String token, Aviso aviso) {
+        return mensajeDe(token, aviso, null);
+    }
+
+    /**
+     * El mismo mensaje sirve para la app y para el navegador: FCM usa {@code android} con un celular y
+     * {@code webpush} con un navegador (DERCAS 0.9). El enlace solo se agrega si el panel tiene HTTPS,
+     * como exige FCM.
+     */
+    public static Map<String, Object> mensajeDe(String token, Aviso aviso, String urlPanel) {
         Map<String, String> datos = new LinkedHashMap<>();
         datos.put("tipo", aviso.tipo().name());
         if (aviso.reservaId() != null) {
             datos.put("reservaId", aviso.reservaId().toString());
         }
-        return Map.of(
-                "token", token,
-                "notification", Map.of("title", aviso.titulo(), "body", aviso.mensaje()),
-                "data", datos,
-                "android", Map.of("priority", "high", "notification", Map.of("channel_id", CANAL_ANDROID)));
+        Map<String, Object> mensaje = new LinkedHashMap<>();
+        mensaje.put("token", token);
+        mensaje.put("notification", Map.of("title", aviso.titulo(), "body", aviso.mensaje()));
+        mensaje.put("data", datos);
+        mensaje.put("android", Map.of("priority", "high", "notification", Map.of("channel_id", CANAL_ANDROID)));
+        if (urlPanel != null && urlPanel.trim().startsWith("https://")) {
+            String panel = urlPanel.trim().replaceAll("/+$", "");
+            mensaje.put("webpush", Map.of(
+                    "notification", Map.of("icon", panel + "/favicon.ico"),
+                    "fcm_options", Map.of("link", panel + "/avisos")));
+        }
+        return mensaje;
     }
 
     private String tokenDeAcceso() {

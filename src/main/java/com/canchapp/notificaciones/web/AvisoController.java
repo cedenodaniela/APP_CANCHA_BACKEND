@@ -1,5 +1,6 @@
 package com.canchapp.notificaciones.web;
 
+import com.canchapp.notificaciones.application.ConfiguracionPushWeb;
 import com.canchapp.notificaciones.application.ConsultarAvisosUseCase;
 import com.canchapp.notificaciones.application.ConsultarAvisosUseCase.PaginaAvisos;
 import com.canchapp.notificaciones.application.RegistrarDispositivoUseCase;
@@ -40,16 +41,29 @@ public class AvisoController {
     public record NoLeidosRespuesta(long noLeidos) {
     }
 
-    /** El token de Firebase Cloud Messaging del celular. */
+    /** El token de Firebase Cloud Messaging del celular o del navegador del panel. */
     public record DispositivoSolicitud(String token) {
     }
 
     private final ConsultarAvisosUseCase avisos;
     private final RegistrarDispositivoUseCase dispositivos;
+    private final ConfiguracionPushWeb pushWeb;
 
-    public AvisoController(ConsultarAvisosUseCase avisos, RegistrarDispositivoUseCase dispositivos) {
+    public AvisoController(ConsultarAvisosUseCase avisos, RegistrarDispositivoUseCase dispositivos,
+                           ConfiguracionPushWeb pushWeb) {
         this.avisos = avisos;
         this.dispositivos = dispositivos;
+        this.pushWeb = pushWeb;
+    }
+
+    /**
+     * Configuración web pública de Firebase para las notificaciones del navegador del panel (DERCAS 0.9).
+     *
+     * @return 200; {@code activa = false} y sin datos si el ambiente no las tiene configuradas
+     */
+    @GetMapping("/avisos/push-web")
+    public ConfiguracionPushWeb pushWeb() {
+        return pushWeb;
     }
 
     /**

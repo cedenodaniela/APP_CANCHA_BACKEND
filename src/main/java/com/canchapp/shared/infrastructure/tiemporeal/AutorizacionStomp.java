@@ -82,7 +82,8 @@ public class AutorizacionStomp implements ChannelInterceptor {
             throw new MessageDeliveryException(SIN_SESION);
         }
         if (DestinosTiempoReal.DISPONIBILIDAD.equals(destino)
-                || DestinosTiempoReal.SUSCRIPCION_RESERVAS_PROPIAS.equals(destino)) {
+                || DestinosTiempoReal.SUSCRIPCION_RESERVAS_PROPIAS.equals(destino)
+                || DestinosTiempoReal.SUSCRIPCION_AVISOS_PROPIOS.equals(destino)) {
             return;
         }
         if (destino != null && destino.startsWith(DestinosTiempoReal.PREFIJO_ADMINISTRACION)

@@ -1,5 +1,6 @@
 package com.canchapp.notificaciones.web;
 
+import com.canchapp.notificaciones.application.ConfiguracionPushWeb;
 import com.canchapp.notificaciones.application.ConsultarAvisosUseCase;
 import com.canchapp.notificaciones.application.ConsultarAvisosUseCase.PaginaAvisos;
 import com.canchapp.notificaciones.application.RegistrarDispositivoUseCase;
@@ -45,6 +46,8 @@ class AvisoControllerTest {
     private ConsultarAvisosUseCase avisos;
     @MockBean
     private RegistrarDispositivoUseCase dispositivos;
+    @MockBean
+    private ConfiguracionPushWeb pushWeb;
 
     private static RequestPostProcessor cliente() {
         return jwt().jwt(j -> j.subject("7")).authorities(new SimpleGrantedAuthority("ROLE_CLIENTE"));
@@ -52,6 +55,19 @@ class AvisoControllerTest {
 
     private static RequestPostProcessor admin() {
         return jwt().jwt(j -> j.subject("1")).authorities(new SimpleGrantedAuthority("ROLE_ADMINISTRADOR"));
+    }
+
+    @Test
+    @DisplayName("dado un administrador, cuando pide la configuración web de Firebase, entonces recibe la del ambiente (DERCAS 0.9)")
+    void pushWeb() throws Exception {
+        org.mockito.Mockito.when(pushWeb.activa()).thenReturn(true);
+        org.mockito.Mockito.when(pushWeb.vapidKey()).thenReturn("BVapid");
+
+        mvc.perform(get("/api/v1/avisos/push-web").with(admin()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.activa").value(true))
+                .andExpect(jsonPath("$.vapidKey").value("BVapid"));
+        mvc.perform(get("/api/v1/avisos/push-web")).andExpect(status().isUnauthorized());
     }
 
     @Test
