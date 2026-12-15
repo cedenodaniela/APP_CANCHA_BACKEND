@@ -1,0 +1,10 @@
+target/
+almacenamiento/
+credenciales/
+.env
+.env.*
+.git/
+.github/
+.idea/
+.vscode/
+*.log

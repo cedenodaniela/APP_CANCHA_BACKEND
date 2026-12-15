@@ -74,6 +74,8 @@ public class ConfiguracionSeguridad {
                         // CANCHAPP_SWAGGER=false (springdoc.api-docs.enabled).
                         .requestMatchers(HttpMethod.GET, "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .requestMatchers("/error").permitAll()
+                        // Chequeo de salud de la plataforma de despliegue (RNF-08): no expone datos.
+                        .requestMatchers(HttpMethod.GET, "/salud").permitAll()
                         // Saludo del WebSocket (RNF-14): el token se valida en el CONNECT de STOMP, porque
                         // el navegador no deja poner la cabecera Authorization en el saludo.
                         .requestMatchers(HttpMethod.GET, "/ws").permitAll()
