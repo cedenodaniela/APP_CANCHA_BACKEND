@@ -31,6 +31,12 @@ public final class DestinosTiempoReal {
     /** Lo que el cliente escribe al suscribirse a {@link #RESERVAS_PROPIAS}. */
     public static final String SUSCRIPCION_RESERVAS_PROPIAS = "/user" + RESERVAS_PROPIAS;
 
+    /** Destino de usuario con cada aviso nuevo, para el aviso flotante del panel (RF-16, DERCAS 0.9). */
+    public static final String AVISOS_PROPIOS = "/queue/avisos";
+
+    /** Lo que el usuario escribe al suscribirse a {@link #AVISOS_PROPIOS}. */
+    public static final String SUSCRIPCION_AVISOS_PROPIOS = "/user" + AVISOS_PROPIOS;
+
     private DestinosTiempoReal() {
     }
 }

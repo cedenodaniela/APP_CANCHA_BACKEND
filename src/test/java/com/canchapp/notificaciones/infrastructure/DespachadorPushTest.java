@@ -96,6 +96,20 @@ class DespachadorPushTest {
     }
 
     @Test
+    @DisplayName("dado el panel con HTTPS, cuando se arma el mensaje FCM, entonces el navegador abre la bandeja de avisos (DERCAS 0.9)")
+    @SuppressWarnings("unchecked")
+    void mensajeWebPush() {
+        Map<String, Object> m = EnviadorPushFcm.mensajeDe("tok", AVISO, "https://panel.canchapp.test/");
+
+        Map<String, Object> web = (Map<String, Object>) m.get("webpush");
+        assertThat((Map<String, String>) web.get("fcm_options")).containsEntry("link", "https://panel.canchapp.test/avisos");
+        assertThat(m).containsKey("android");
+        // FCM rechaza enlaces sin HTTPS: sin dirección o con HTTP no se agrega.
+        assertThat(EnviadorPushFcm.mensajeDe("tok", AVISO, "http://localhost:4200")).doesNotContainKey("webpush");
+        assertThat(EnviadorPushFcm.mensajeDe("tok", AVISO, null)).doesNotContainKey("webpush");
+    }
+
+    @Test
     @DisplayName("dada la respuesta de FCM, cuando el token no está registrado, entonces se da por inválido; si es otro error, no")
     void tokenInvalido() {
         assertThat(EnviadorPushFcm.esTokenInvalido(HttpStatusCode.valueOf(404), "{\"error\":{\"status\":\"NOT_FOUND\"}}")).isTrue();

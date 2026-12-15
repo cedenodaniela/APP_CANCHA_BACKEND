@@ -3,6 +3,9 @@ package com.canchapp.shared.infrastructure.tiemporeal;
 import com.canchapp.horarios.application.CrearBloqueoUseCase;
 import com.canchapp.horarios.application.EliminarBloqueoUseCase;
 import com.canchapp.horarios.domain.Bloqueo;
+import com.canchapp.notificaciones.domain.Aviso;
+import com.canchapp.notificaciones.domain.Notificador;
+import com.canchapp.notificaciones.domain.TipoAviso;
 import com.canchapp.reservas.application.ReservarCanchaUseCase;
 import com.canchapp.reservas.domain.HorarioOcupadoException;
 import com.canchapp.reservas.domain.Reserva;
@@ -92,6 +95,8 @@ class TiempoRealIntegracionTest {
     private EliminarBloqueoUseCase eliminarBloqueo;
     @Autowired
     private SimpUserRegistry usuariosConectados;
+    @Autowired
+    private Notificador notificador;
 
     private WebSocketStompClient stomp;
     private final List<StompSession> sesiones = new ArrayList<>();
@@ -157,6 +162,28 @@ class TiempoRealIntegracionTest {
         assertThatThrownBy(() -> reservar.reservar(otroCliente, CANCHA, manana, List.of("20:00", "21:00")))
                 .isInstanceOf(HorarioOcupadoException.class);
         assertThat(deAdmin.poll(1, TimeUnit.SECONDS)).isNull();
+    }
+
+    @Test
+    @DisplayName("dado un aviso nuevo para el administrador, entonces le llega en vivo con su id, y a un cliente no (RF-16, DERCAS 0.9)")
+    void avisoEnVivo() throws Exception {
+        StompSession admin = conectar(token(administrador, "ADMINISTRADOR"));
+        StompSession otro = conectar(token(cliente, "CLIENTE"));
+        BlockingQueue<Map<String, Object>> delAdmin = suscribir(admin, DestinosTiempoReal.SUSCRIPCION_AVISOS_PROPIOS);
+        BlockingQueue<Map<String, Object>> delCliente = suscribir(otro, DestinosTiempoReal.SUSCRIPCION_AVISOS_PROPIOS);
+        esperarSuscripciones(2);
+
+        notificador.notificar(new Aviso(administrador, null, TipoAviso.RESERVA_POR_CERRAR, "Reserva por cerrar",
+                "Cancha 1 terminó sin pago registrado.", Instant.now()));
+
+        Map<String, Object> aviso = delAdmin.poll(ESPERA_S, TimeUnit.SECONDS);
+        assertThat(aviso).isNotNull()
+                .containsEntry("tipo", "RESERVA_POR_CERRAR")
+                .containsEntry("titulo", "Reserva por cerrar")
+                .containsEntry("leido", false);
+        Long id = jdbc.queryForObject("SELECT id FROM aviso WHERE usuario_id = ?", Long.class, administrador);
+        assertThat(((Number) aviso.get("id")).longValue()).isEqualTo(id);
+        assertThat(delCliente.poll(1, TimeUnit.SECONDS)).isNull();
     }
 
     @Test

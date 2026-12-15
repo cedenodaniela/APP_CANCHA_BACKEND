@@ -1,6 +1,7 @@
 package com.canchapp.notificaciones.infrastructure;
 
 import com.canchapp.notificaciones.domain.Aviso;
+import com.canchapp.notificaciones.domain.AvisoGuardado;
 import com.canchapp.notificaciones.domain.Notificador;
 import com.canchapp.notificaciones.domain.TipoAviso;
 import com.canchapp.notificaciones.infrastructure.entity.AvisoEntity;
@@ -8,6 +9,7 @@ import com.canchapp.notificaciones.infrastructure.entity.AvisoJpa;
 import com.canchapp.shared.infrastructure.ConfiguracionTiempo;
 import com.canchapp.usuarios.domain.Usuario;
 import com.canchapp.usuarios.domain.UsuarioRepository;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
 
@@ -16,7 +18,8 @@ import java.time.LocalDateTime;
 
 /**
  * Adaptador de {@link Notificador}: guarda el aviso para la pantalla «Avisos» y le pide al
- * {@link DespachadorPush} que lo envíe por push cuando la transacción termine (RF-16).
+ * {@link DespachadorPush} que lo envíe por push cuando la transacción termine (RF-16). También publica
+ * {@link AvisoGuardado}, que lo lleva en vivo al panel o la app abiertos (DERCAS 0.9).
  */
 @Component
 public class NotificadorEnBaseDeDatos implements Notificador {
@@ -24,16 +27,20 @@ public class NotificadorEnBaseDeDatos implements Notificador {
     private final AvisoJpa avisos;
     private final UsuarioRepository usuarios;
     private final DespachadorPush push;
+    private final ApplicationEventPublisher eventos;
 
-    public NotificadorEnBaseDeDatos(AvisoJpa avisos, UsuarioRepository usuarios, DespachadorPush push) {
+    public NotificadorEnBaseDeDatos(AvisoJpa avisos, UsuarioRepository usuarios, DespachadorPush push,
+                                    ApplicationEventPublisher eventos) {
         this.avisos = avisos;
         this.usuarios = usuarios;
         this.push = push;
+        this.eventos = eventos;
     }
 
     @Override
     public void notificar(Aviso aviso) {
-        avisos.save(aEntidad(aviso));
+        AvisoEntity guardado = avisos.save(aEntidad(aviso));
+        eventos.publishEvent(new AvisoGuardado(guardado.getId(), aviso));
         push.programar(aviso);
     }
 
@@ -46,11 +53,13 @@ public class NotificadorEnBaseDeDatos implements Notificador {
         if (aviso.reservaId() != null && avisos.existsByReservaIdAndTipo(aviso.reservaId(), aviso.tipo())) {
             return false;
         }
+        AvisoEntity guardado;
         try {
-            avisos.saveAndFlush(aEntidad(aviso));
+            guardado = avisos.saveAndFlush(aEntidad(aviso));
         } catch (DataIntegrityViolationException yaExistia) {
             return false;
         }
+        eventos.publishEvent(new AvisoGuardado(guardado.getId(), aviso));
         push.programar(aviso);
         return true;
     }
